@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Collision Detection Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .pass {
+            background-color: #2d5016;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background-color: #5d1616;
+            border-left: 4px solid #f44336;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Dynamic Collision Detection Test</h1>
+    <p>Testing that collision detection uses state-based dimensions</p>
+    
+    <button onclick="runTests()">Run Tests</button>
+    <button onclick="location.reload()">Reset</button>
+    
+    <div id="results"></div>
+
+    <script>
+        // Mock player states
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        // Create a test player object
+        function createTestPlayer() {
+            return {
+                x: 100,
+                y: 100,
+                baseWidth: 40,
+                baseHeight: 40,
+                width: 40,
+                height: 40,
+                state: playerStates.NORMAL,
+                
+                setState(newState) {
+                    this.state = newState;
+                    this.updateSize();
+                },
+                
+                updateSize() {
+                    if (this.state === playerStates.LARGE || this.state === playerStates.BOMB) {
+                        this.width = this.baseWidth * 1.5;
+                        this.height = this.baseHeight * 1.5;
+                    } else {
+                        this.width = this.baseWidth;
+                        this.height = this.baseHeight;
+                    }
+                },
+                
+                getCollisionBox() {
+                    return {
+                        x: this.x,
+                        y: this.y,
+                        width: this.width,
+                        height: this.height
+                    };
+                }
+            };
+        }
+
+        function runTests() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '';
+            
+            const tests = [
+                testNormalStateCollisionBox,
+                testLargeStateCollisionBox,
+                testBombStateCollisionBox,
+                testCollisionBoxMatchesState,
+                testImmediateCollisionBoxUpdate
+            ];
+            
+            tests.forEach(test => {
+                const result = test();
+                displayResult(result);
+            });
+        }
+
+        function testNormalStateCollisionBox() {
+            const player = createTestPlayer();
+            player.setState(playerStates.NORMAL);
+            
+            const box = player.getCollisionBox();
+            
+            const pass = box.width === 40 && box.height === 40;
+            
+            return {
+                name: 'Property 49: Normal state collision dimensions',
+                description: 'Player in Normal state should use base dimensions (40x40)',
+                pass: pass,
+                details: `Expected: 40x40, Got: ${box.width}x${box.height}`
+            };
+        }
+
+        function testLargeStateCollisionBox() {
+            const player = createTestPlayer();
+            player.setState(playerStates.LARGE);
+            
+            const box = player.getCollisionBox();
+            
+            const expectedWidth = 40 * 1.5;
+            const expectedHeight = 40 * 1.5;
+            const pass = box.width === expectedWidth && box.height === expectedHeight;
+            
+            return {
+                name: 'Property 50: Large state collision dimensions',
+                description: 'Player in Large state should use 1.5x dimensions (60x60)',
+                pass: pass,
+                details: `Expected: ${expectedWidth}x${expectedHeight}, Got: ${box.width}x${box.height}`
+            };
+        }
+
+        function testBombStateCollisionBox() {
+            const player = createTestPlayer();
+            player.setState(playerStates.BOMB);
+            
+            const box = player.getCollisionBox();
+            
+            const expectedWidth = 40 * 1.5;
+            const expectedHeight = 40 * 1.5;
+            const pass = box.width === expectedWidth && box.height === expectedHeight;
+            
+            return {
+                name: 'Property 51: Bomb state collision dimensions',
+                description: 'Player in Bomb state should use 1.5x dimensions (60x60)',
+                pass: pass,
+                details: `Expected: ${expectedWidth}x${expectedHeight}, Got: ${box.width}x${box.height}`
+            };
+        }
+
+        function testCollisionBoxMatchesState() {
+            const player = createTestPlayer();
+            
+            // Test all states
+            const states = [
+                { state: playerStates.NORMAL, expectedWidth: 40, expectedHeight: 40 },
+                { state: playerStates.LARGE, expectedWidth: 60, expectedHeight: 60 },
+                { state: playerStates.BOMB, expectedWidth: 60, expectedHeight: 60 }
+            ];
+            
+            let allMatch = true;
+            let details = [];
+            
+            states.forEach(({ state, expectedWidth, expectedHeight }) => {
+                player.setState(state);
+                const box = player.getCollisionBox();
+                
+                const matches = box.width === expectedWidth && box.height === expectedHeight;
+                allMatch = allMatch && matches;
+                
+                details.push(`${state}: ${matches ? 'PASS' : 'FAIL'} (${box.width}x${box.height})`);
+            });
+            
+            return {
+                name: 'Property 52: Collision box matches current state',
+                description: 'Collision box dimensions should always match the current state',
+                pass: allMatch,
+                details: details.join(', ')
+            };
+        }
+
+        function testImmediateCollisionBoxUpdate() {
+            const player = createTestPlayer();
+            
+            // Start in Normal state
+            player.setState(playerStates.NORMAL);
+            const box1 = player.getCollisionBox();
+            
+            // Transition to Large state
+            player.setState(playerStates.LARGE);
+            const box2 = player.getCollisionBox();
+            
+            // Check that collision box updated immediately
+            const normalCorrect = box1.width === 40 && box1.height === 40;
+            const largeCorrect = box2.width === 60 && box2.height === 60;
+            const updated = normalCorrect && largeCorrect;
+            
+            return {
+                name: 'Property 53: Immediate collision box update on state transition',
+                description: 'Collision box should update immediately when state changes',
+                pass: updated,
+                details: `Normal: ${box1.width}x${box1.height}, Large: ${box2.width}x${box2.height}`
+            };
+        }
+
+        function displayResult(result) {
+            const resultsDiv = document.getElementById('results');
+            
+            const testDiv = document.createElement('div');
+            testDiv.className = 'test-section';
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-result ${result.pass ? 'pass' : 'fail'}`;
+            resultDiv.innerHTML = `
+                <strong>${result.pass ? '✓' : '✗'} ${result.name}</strong><br>
+                ${result.description}<br>
+                <small>${result.details}</small>
+            `;
+            
+            testDiv.appendChild(resultDiv);
+            resultsDiv.appendChild(testDiv);
+        }
+
+        // Run tests on load
+        window.onload = runTests;
+    </script>
+</body>
+</html>

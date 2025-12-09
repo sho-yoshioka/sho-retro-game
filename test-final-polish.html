@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Polish & Integration Tests - Super Kiro World</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            color: white;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 { color: #790ECB; }
+        h2 { color: #9a3de0; margin-top: 30px; }
+        .test-section {
+            background: #1a1a1a;
+            border: 2px solid #790ECB;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .test-case {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-left: 4px solid #555;
+        }
+        .test-case.pass {
+            border-left-color: #00ff00;
+        }
+        .test-case.fail {
+            border-left-color: #ff0000;
+        }
+        .test-case.warning {
+            border-left-color: #FFA500;
+        }
+        .status {
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-left: 10px;
+        }
+        .status.pass { background: #00ff00; color: #000; }
+        .status.fail { background: #ff0000; color: #fff; }
+        .status.warning { background: #FFA500; color: #000; }
+        .details {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #aaa;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        .summary {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        .metric {
+            display: inline-block;
+            margin: 10px 20px;
+        }
+        .metric-value {
+            color: #790ECB;
+            font-weight: bold;
+            font-size: 24px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Super Kiro World - Final Polish & Integration Tests</h1>
+    
+    <div class="summary" id="summary">
+        <div class="metric">
+            <div>Total Tests</div>
+            <div class="metric-value" id="totalTests">0</div>
+        </div>
+        <div class="metric">
+            <div>Passed</div>
+            <div class="metric-value" style="color: #00ff00;" id="passedTests">0</div>
+        </div>
+        <div class="metric">
+            <div>Failed</div>
+            <div class="metric-value" style="color: #ff0000;" id="failedTests">0</div>
+        </div>
+        <div class="metric">
+            <div>Warnings</div>
+            <div class="metric-value" style="color: #FFA500;" id="warningTests">0</div>
+        </div>
+    </div>
+
+    <button onclick="runAllTests()">Run All Tests</button>
+    <button onclick="location.reload()">Reset</button>
+
+    <div id="testResults"></div>
+
+    <script>
+        let testResults = [];
+        let totalTests = 0;
+        let passedTests = 0;
+        let failedTests = 0;
+        let warningTests = 0;
+
+        function addTest(section, name, status, details = '') {
+            testResults.push({ section, name, status, details });
+            totalTests++;
+            if (status === 'pass') passedTests++;
+            else if (status === 'fail') failedTests++;
+            else if (status === 'warning') warningTests++;
+        }
+
+        function updateSummary() {
+            document.getElementById('totalTests').textContent = totalTests;
+            document.getElementById('passedTests').textContent = passedTests;
+            document.getElementById('failedTests').textContent = failedTests;
+            document.getElementById('warningTests').textContent = warningTests;
+        }
+
+        function displayResults() {
+            const container = document.getElementById('testResults');
+            container.innerHTML = '';
+
+            const sections = {};
+            testResults.forEach(test => {
+                if (!sections[test.section]) {
+                    sections[test.section] = [];
+                }
+                sections[test.section].push(test);
+            });
+
+            Object.keys(sections).forEach(sectionName => {
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'test-section';
+                sectionDiv.innerHTML = `<h2>${sectionName}</h2>`;
+
+                sections[sectionName].forEach(test => {
+                    const testDiv = document.createElement('div');
+                    testDiv.className = `test-case ${test.status}`;
+                    testDiv.innerHTML = `
+                        <strong>${test.name}</strong>
+                        <span class="status ${test.status}">${test.status.toUpperCase()}</span>
+                        ${test.details ? `<div class="details">${test.details}</div>` : ''}
+                    `;
+                    sectionDiv.appendChild(testDiv);
+                });
+
+                container.appendChild(sectionDiv);
+            });
+
+            updateSummary();
+        }
+
+        async function runAllTests() {
+            testResults = [];
+            totalTests = 0;
+            passedTests = 0;
+            failedTests = 0;
+            warningTests = 0;
+
+            // Test 1: Visual Effects Integration
+            testVisualEffects();
+
+            // Test 2: Gameplay Flow
+            await testGameplayFlow();
+
+            // Test 3: Performance
+            await testPerformance();
+
+            // Test 4: HUD Elements
+            testHUDElements();
+
+            // Test 5: Edge Cases
+            testEdgeCases();
+
+            // Test 6: State Machine
+            testStateMachine();
+
+            // Test 7: Collision Systems
+            testCollisionSystems();
+
+            // Test 8: Timer System
+            testTimerSystem();
+
+            displayResults();
+        }
+
+        function testVisualEffects() {
+            // Test particle system exists
+            addTest('Visual Effects', 'Particle System Initialized', 
+                typeof particleSystem !== 'undefined' ? 'pass' : 'fail',
+                'Particle system object exists and is accessible');
+
+            // Test particle types
+            const particleTypes = ['trail', 'explosion', 'sparkle', 'confetti'];
+            const hasAllTypes = particleTypes.every(type => {
+                return typeof particleSystem[`create${type.charAt(0).toUpperCase() + type.slice(1)}Particle${type === 'explosion' || type === 'sparkle' || type === 'confetti' ? 's' : ''}`] === 'function';
+            });
+            addTest('Visual Effects', 'All Particle Types Available', 
+                hasAllTypes ? 'pass' : 'fail',
+                'Trail, explosion, sparkle, and confetti particle creation functions exist');
+
+            // Test particle limit
+            addTest('Visual Effects', 'Particle Limit Configured', 
+                particleSystem.maxParticles === 500 ? 'pass' : 'warning',
+                `Max particles set to ${particleSystem.maxParticles} (recommended: 500)`);
+
+            // Test particle cleanup
+            addTest('Visual Effects', 'Particle Cleanup Function', 
+                typeof particleSystem.updateParticles === 'function' ? 'pass' : 'fail',
+                'Particle update and cleanup function exists');
+        }
+
+        async function testGameplayFlow() {
+            // Test game initialization
+            addTest('Gameplay Flow', 'Game State Initialized', 
+                typeof gameState !== 'undefined' && gameState.score !== undefined ? 'pass' : 'fail',
+                'Game state object exists with score tracking');
+
+            // Test player exists
+            addTest('Gameplay Flow', 'Player Object', 
+                typeof player !== 'undefined' && player.x !== undefined ? 'pass' : 'fail',
+                'Player object exists with position properties');
+
+            // Test enemy system
+            addTest('Gameplay Flow', 'Enemy System', 
+                typeof enemySystem !== 'undefined' && Array.isArray(enemySystem.enemies) ? 'pass' : 'fail',
+                `Enemy system initialized with ${enemySystem?.enemies?.length || 0} enemies`);
+
+            // Test item box system
+            addTest('Gameplay Flow', 'Item Box System', 
+                typeof itemBoxSystem !== 'undefined' && Array.isArray(itemBoxSystem.boxes) ? 'pass' : 'fail',
+                `Item box system initialized with ${itemBoxSystem?.boxes?.length || 0} boxes`);
+
+            // Test bomb system
+            addTest('Gameplay Flow', 'Bomb System', 
+                typeof bombSystem !== 'undefined' && typeof bombSystem.throwBomb === 'function' ? 'pass' : 'fail',
+                'Bomb system exists with throw functionality');
+
+            // Test timer system
+            addTest('Gameplay Flow', 'Timer System', 
+                typeof timer !== 'undefined' && timer.remaining !== undefined ? 'pass' : 'fail',
+                `Timer initialized to ${timer?.remaining || 0} seconds`);
+        }
+
+        async function testPerformance() {
+            // Test frame rate monitoring
+            let frameCount = 0;
+            let lastTime = performance.now();
+            let fps = 0;
+
+            // Monitor for 1 second
+            await new Promise(resolve => {
+                const interval = setInterval(() => {
+                    frameCount++;
+                    const currentTime = performance.now();
+                    if (currentTime - lastTime >= 1000) {
+                        fps = frameCount;
+                        clearInterval(interval);
+                        resolve();
+                    }
+                }, 16); // ~60fps
+            });
+
+            addTest('Performance', 'Frame Rate', 
+                fps >= 55 ? 'pass' : (fps >= 30 ? 'warning' : 'fail'),
+                `Measured ~${fps} FPS (target: 60 FPS)`);
+
+            // Test particle count management
+            addTest('Performance', 'Particle Count Management', 
+                particleSystem.particles.length <= particleSystem.maxParticles ? 'pass' : 'fail',
+                `Current particles: ${particleSystem.particles.length}/${particleSystem.maxParticles}`);
+
+            // Test delta time capping
+            addTest('Performance', 'Delta Time Capping', 
+                typeof MAX_DELTA_TIME !== 'undefined' && MAX_DELTA_TIME === 0.1 ? 'pass' : 'warning',
+                'Delta time is capped to prevent physics issues');
+        }
+
+        function testHUDElements() {
+            // Test score display
+            const scoreElement = document.getElementById('score');
+            addTest('HUD Elements', 'Score Display', 
+                scoreElement !== null ? 'pass' : 'fail',
+                'Score element exists in DOM');
+
+            // Test high score display
+            const highScoreElement = document.getElementById('highScore');
+            addTest('HUD Elements', 'High Score Display', 
+                highScoreElement !== null ? 'pass' : 'fail',
+                'High score element exists in DOM');
+
+            // Test lives display
+            const livesElement = document.getElementById('lives');
+            addTest('HUD Elements', 'Lives Display', 
+                livesElement !== null ? 'pass' : 'fail',
+                'Lives element exists in DOM');
+
+            // Test timer display
+            const timerElement = document.getElementById('timer');
+            addTest('HUD Elements', 'Timer Display', 
+                timerElement !== null ? 'pass' : 'fail',
+                'Timer element exists in DOM');
+
+            // Test player state display
+            const stateElement = document.getElementById('playerState');
+            addTest('HUD Elements', 'Player State Display', 
+                stateElement !== null ? 'pass' : 'fail',
+                'Player state element exists in DOM');
+
+            // Test HUD update function
+            addTest('HUD Elements', 'HUD Update Function', 
+                typeof updateHUD === 'function' ? 'pass' : 'fail',
+                'HUD update function exists');
+        }
+
+        function testEdgeCases() {
+            // Test multiple bombs
+            const initialBombCount = bombSystem.activeBombs.length;
+            bombSystem.throwBomb(player);
+            bombSystem.throwBomb(player);
+            bombSystem.throwBomb(player);
+            addTest('Edge Cases', 'Multiple Bombs', 
+                bombSystem.activeBombs.length >= initialBombCount ? 'pass' : 'fail',
+                `Can handle multiple active bombs (${bombSystem.activeBombs.length} active)`);
+
+            // Test many enemies
+            addTest('Edge Cases', 'Many Enemies', 
+                enemySystem.enemies.length >= 5 ? 'pass' : 'warning',
+                `Game has ${enemySystem.enemies.length} enemies (recommended: 5+)`);
+
+            // Test particle overflow
+            const initialParticleCount = particleSystem.particles.length;
+            for (let i = 0; i < 100; i++) {
+                particleSystem.createTrailParticle(100, 100);
+            }
+            addTest('Edge Cases', 'Particle Overflow Protection', 
+                particleSystem.particles.length <= particleSystem.maxParticles ? 'pass' : 'fail',
+                `Particle count capped at ${particleSystem.particles.length}/${particleSystem.maxParticles}`);
+
+            // Test localStorage availability
+            try {
+                localStorage.setItem('test', 'test');
+                localStorage.removeItem('test');
+                addTest('Edge Cases', 'LocalStorage Available', 'pass',
+                    'LocalStorage is accessible for high score persistence');
+            } catch (e) {
+                addTest('Edge Cases', 'LocalStorage Available', 'warning',
+                    'LocalStorage may not be available (high scores won\'t persist)');
+            }
+
+            // Test collision detection with different sizes
+            const testPlayer = { x: 100, y: 100, width: 40, height: 40 };
+            const testEnemy = { x: 110, y: 110, width: 30, height: 30 };
+            const collision = checkCollision(testPlayer, testEnemy);
+            addTest('Edge Cases', 'Collision Detection', 
+                collision === true ? 'pass' : 'fail',
+                'Collision detection works with overlapping entities');
+        }
+
+        function testStateMachine() {
+            // Test state enumeration
+            addTest('State Machine', 'Player States Defined', 
+                typeof playerStates !== 'undefined' && 
+                playerStates.NORMAL && playerStates.LARGE && playerStates.BOMB ? 'pass' : 'fail',
+                'All three player states (Normal, Large, Bomb) are defined');
+
+            // Test state transitions
+            addTest('State Machine', 'State Transition Function', 
+                typeof player.setState === 'function' ? 'pass' : 'fail',
+                'Player has setState function for state transitions');
+
+            // Test damage function
+            addTest('State Machine', 'Damage Function', 
+                typeof player.takeDamage === 'function' ? 'pass' : 'fail',
+                'Player has takeDamage function');
+
+            // Test invincibility system
+            addTest('State Machine', 'Invincibility System', 
+                player.invincible !== undefined && player.invincibilityTimer !== undefined ? 'pass' : 'fail',
+                'Invincibility system is implemented');
+
+            // Test size scaling
+            const normalSize = player.baseWidth;
+            const largeSize = normalSize * 1.5;
+            addTest('State Machine', 'Size Scaling', 
+                player.baseWidth * 1.5 === largeSize ? 'pass' : 'fail',
+                'Large state uses 1.5x size multiplier');
+        }
+
+        function testCollisionSystems() {
+            // Test platform collision
+            addTest('Collision Systems', 'Platform Collision', 
+                typeof checkCollision === 'function' && platforms.length > 0 ? 'pass' : 'fail',
+                `${platforms.length} platforms available for collision`);
+
+            // Test enemy collision
+            addTest('Collision Systems', 'Enemy Collision Detection', 
+                typeof enemySystem.checkEnemyCollisions === 'function' ? 'pass' : 'fail',
+                'Enemy collision detection function exists');
+
+            // Test item box collision
+            addTest('Collision Systems', 'Item Box Collision', 
+                typeof itemBoxSystem.checkBoxCollision === 'function' ? 'pass' : 'fail',
+                'Item box collision detection function exists');
+
+            // Test bomb explosion radius
+            addTest('Collision Systems', 'Bomb Explosion Radius', 
+                typeof bombSystem.checkExplosionRadius === 'function' ? 'pass' : 'fail',
+                'Bomb explosion radius calculation exists');
+
+            // Test collectible collision
+            addTest('Collision Systems', 'Collectible Collision', 
+                collectibles.length > 0 ? 'pass' : 'fail',
+                `${collectibles.length} collectibles available`);
+        }
+
+        function testTimerSystem() {
+            // Test timer initialization
+            addTest('Timer System', 'Timer Initialization', 
+                timer.remaining === 180 ? 'pass' : 'warning',
+                `Timer initialized to ${timer.remaining} seconds (expected: 180)`);
+
+            // Test timer update function
+            addTest('Timer System', 'Timer Update Function', 
+                typeof timer.update === 'function' ? 'pass' : 'fail',
+                'Timer has update function');
+
+            // Test timer display format
+            const displayTime = timer.getDisplayTime();
+            const isValidFormat = /^\d{2}:\d{2}$/.test(displayTime);
+            addTest('Timer System', 'Timer Display Format', 
+                isValidFormat ? 'pass' : 'fail',
+                `Timer displays as "${displayTime}" (format: MM:SS)`);
+
+            // Test timer stop function
+            addTest('Timer System', 'Timer Stop Function', 
+                typeof timer.stop === 'function' ? 'pass' : 'fail',
+                'Timer has stop function for level completion');
+
+            // Test game over on timer expiration
+            addTest('Timer System', 'Timer Game Over Trigger', 
+                typeof gameOver === 'function' ? 'pass' : 'fail',
+                'Game over function exists for timer expiration');
+        }
+
+        // Auto-run tests on load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>

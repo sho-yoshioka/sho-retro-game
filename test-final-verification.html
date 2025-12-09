@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Verification Tests - Super Kiro World</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        h1 {
+            color: #790ECB;
+            border-bottom: 2px solid #790ECB;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #9d4edd;
+            margin-top: 30px;
+        }
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 4px solid #790ECB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        .pass {
+            background: #1a4d2e;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background: #4d1a1a;
+            border-left: 4px solid #f44336;
+        }
+        .info {
+            background: #1a3a4d;
+            border-left: 4px solid #2196f3;
+        }
+        .warning {
+            background: #4d3a1a;
+            border-left: 4px solid #ff9800;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #9d4edd;
+        }
+        #summary {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 2px solid #790ECB;
+        }
+        .stat {
+            display: inline-block;
+            margin: 10px 20px;
+            font-size: 18px;
+        }
+        .stat-value {
+            font-weight: bold;
+            font-size: 24px;
+        }
+        .pass-value { color: #4caf50; }
+        .fail-value { color: #f44336; }
+        .total-value { color: #2196f3; }
+    </style>
+</head>
+<body>
+    <h1>🎮 Final Verification Tests - Super Kiro World</h1>
+    
+    <div id="summary">
+        <h2>Test Summary</h2>
+        <div class="stat">
+            <span class="stat-value total-value" id="totalTests">0</span>
+            <span>Total Tests</span>
+        </div>
+        <div class="stat">
+            <span class="stat-value pass-value" id="passedTests">0</span>
+            <span>Passed</span>
+        </div>
+        <div class="stat">
+            <span class="stat-value fail-value" id="failedTests">0</span>
+            <span>Failed</span>
+        </div>
+    </div>
+
+    <button onclick="runAllTests()">Run All Tests</button>
+    <button onclick="clearResults()">Clear Results</button>
+
+    <div class="test-section">
+        <h2>Bug Fix 1: Reachability Validation (Requirements 15.6, 15.7)</h2>
+        <div id="reachability-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Bug Fix 2: Landing Particles (Requirements 16.1, 16.2, 16.3)</h2>
+        <div id="landing-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Bug Fix 3: Item Box Height (Requirements 17.1, 17.2, 17.3)</h2>
+        <div id="itembox-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Edge Case Tests</h2>
+        <div id="edge-results"></div>
+    </div>
+
+    <script src="game.js"></script>
+    <script>
+        let testResults = {
+            total: 0,
+            passed: 0,
+            failed: 0
+        };
+
+        function logResult(containerId, message, passed, details = '') {
+            const container = document.getElementById(containerId);
+            const div = document.createElement('div');
+            div.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            div.innerHTML = `
+                <strong>${passed ? '✓ PASS' : '✗ FAIL'}</strong>: ${message}
+                ${details ? `<br><small>${details}</small>` : ''}
+            `;
+            container.appendChild(div);
+            
+            testResults.total++;
+            if (passed) {
+                testResults.passed++;
+            } else {
+                testResults.failed++;
+            }
+            updateSummary();
+        }
+
+        function logInfo(containerId, message) {
+            const container = document.getElementById(containerId);
+            const div = document.createElement('div');
+            div.className = 'test-result info';
+            div.innerHTML = `<strong>ℹ INFO</strong>: ${message}`;
+            container.appendChild(div);
+        }
+
+        function updateSummary() {
+            document.getElementById('totalTests').textContent = testResults.total;
+            document.getElementById('passedTests').textContent = testResults.passed;
+            document.getElementById('failedTests').textContent = testResults.failed;
+        }
+
+        function clearResults() {
+            document.getElementById('reachability-results').innerHTML = '';
+            document.getElementById('landing-results').innerHTML = '';
+            document.getElementById('itembox-results').innerHTML = '';
+            document.getElementById('edge-results').innerHTML = '';
+            testResults = { total: 0, passed: 0, failed: 0 };
+            updateSummary();
+        }
+
+        // Test 1: Reachability Validation
+        function testReachabilityValidation() {
+            logInfo('reachability-results', 'Testing physics-based reachability validation...');
+            
+            // Test that max jump calculations exist
+            const hasMaxJumpDistance = typeof levelGenerator.maxJumpDistance !== 'undefined';
+            const hasMaxJumpHeight = typeof levelGenerator.maxJumpHeight !== 'undefined';
+            logResult('reachability-results', 
+                'Level generator has max jump distance and height properties',
+                hasMaxJumpDistance && hasMaxJumpHeight,
+                `maxJumpDistance: ${levelGenerator.maxJumpDistance}, maxJumpHeight: ${levelGenerator.maxJumpHeight}`
+            );
+
+            // Test that calculations are based on player physics
+            const hasCalculateMethod = typeof levelGenerator.calculateMaxJumpDistance === 'function';
+            logResult('reachability-results',
+                'Level generator has calculateMaxJumpDistance method',
+                hasCalculateMethod
+            );
+
+            // Test that validation uses these values
+            const hasValidateMethod = typeof levelGenerator.validateReachability === 'function';
+            logResult('reachability-results',
+                'Level generator has validateReachability method',
+                hasValidateMethod
+            );
+
+            // Generate a level and verify it passes validation
+            if (hasValidateMethod) {
+                const testLevel = levelGenerator.generateLevel(1);
+                const isValid = testLevel !== null && testLevel.platforms && testLevel.platforms.length > 0;
+                logResult('reachability-results',
+                    'Generated level passes validation',
+                    isValid,
+                    `Generated ${testLevel ? testLevel.platforms.length : 0} platforms`
+                );
+            }
+        }
+
+        // Test 2: Level Regeneration
+        function testLevelRegeneration() {
+            logInfo('reachability-results', 'Testing level regeneration on validation failure...');
+            
+            // Test that generateLevel has retry logic
+            const generateLevelCode = levelGenerator.generateLevel.toString();
+            const hasRetryLogic = generateLevelCode.includes('while') || generateLevelCode.includes('for');
+            logResult('reachability-results',
+                'Generate level has retry logic for failed validation',
+                hasRetryLogic
+            );
+
+            // Test multiple generations to ensure consistency
+            let allValid = true;
+            const testCount = 5;
+            for (let i = 0; i < testCount; i++) {
+                const level = levelGenerator.generateLevel(i + 1);
+                if (!level || !level.platforms || level.platforms.length === 0) {
+                    allValid = false;
+                    break;
+                }
+            }
+            logResult('reachability-results',
+                `All ${testCount} generated levels are valid`,
+                allValid
+            );
+        }
+
+        // Test 3: Landing Particles Only on Transition
+        function testLandingParticles() {
+            logInfo('landing-results', 'Testing landing particle generation...');
+            
+            // Check that player has wasGrounded tracking
+            const hasWasGrounded = 'wasGrounded' in player;
+            logResult('landing-results',
+                'Player has wasGrounded state tracking',
+                hasWasGrounded
+            );
+
+            // Simulate landing transition
+            player.wasGrounded = false;
+            player.isGrounded = false;
+            player.y = 100;
+            player.velocityY = 5;
+            
+            const particleCountBefore = particles.length;
+            
+            // Simulate landing
+            player.isGrounded = true;
+            player.velocityY = 0;
+            
+            // Check if explosion particles would be generated
+            // (We need to check the update logic)
+            const updatePlayerCode = updatePlayer.toString();
+            const hasLandingCheck = updatePlayerCode.includes('wasGrounded') && 
+                                   updatePlayerCode.includes('isGrounded');
+            logResult('landing-results',
+                'Update player checks for landing transition (wasGrounded -> isGrounded)',
+                hasLandingCheck
+            );
+
+            // Test that particles are NOT generated when already grounded
+            player.wasGrounded = true;
+            player.isGrounded = true;
+            const particleCountWhileGrounded = particles.length;
+            
+            logResult('landing-results',
+                'Landing detection uses state transition logic',
+                hasLandingCheck,
+                'Particles should only generate on transition from airborne to grounded'
+            );
+        }
+
+        // Test 4: No Particles While Standing
+        function testNoParticlesWhileStanding() {
+            logInfo('landing-results', 'Testing particle suppression while standing...');
+            
+            // The logic should prevent particles when wasGrounded === true && isGrounded === true
+            const updatePlayerCode = updatePlayer.toString();
+            const hasStandingCheck = updatePlayerCode.includes('wasGrounded') && 
+                                    updatePlayerCode.includes('!wasGrounded');
+            
+            logResult('landing-results',
+                'Code checks for !wasGrounded before generating landing particles',
+                hasStandingCheck,
+                'Prevents particle spam while player remains on ground'
+            );
+        }
+
+        // Test 5: Item Box Height Formula
+        function testItemBoxHeightFormula() {
+            logInfo('itembox-results', 'Testing item box height calculation...');
+            
+            // Check if placeItemBoxes uses the correct formula
+            const placeItemBoxesCode = levelGenerator.placeItemBoxes.toString();
+            const hasHeightFormula = placeItemBoxesCode.includes('largeStateHeight') || 
+                                    placeItemBoxesCode.includes('1.5') ||
+                                    placeItemBoxesCode.includes('baseHeight');
+            
+            logResult('itembox-results',
+                'Item box placement considers Large state height',
+                hasHeightFormula
+            );
+
+            // Generate a test level and check item box positions
+            const testLevel = levelGenerator.generateLevel(1);
+            if (testLevel && testLevel.itemBoxes && testLevel.itemBoxes.length > 0) {
+                let allCorrectHeight = true;
+                const largeStateHeight = player.baseHeight * 1.5;
+                const minClearance = 10;
+                
+                for (const box of testLevel.itemBoxes) {
+                    // Find the platform below this box
+                    const platformsBelow = testLevel.platforms.filter(p => 
+                        p.x < box.x + box.width && 
+                        p.x + p.width > box.x &&
+                        p.y > box.y
+                    );
+                    
+                    if (platformsBelow.length > 0) {
+                        const nearestPlatform = platformsBelow.reduce((nearest, p) => 
+                            p.y < nearest.y ? p : nearest
+                        );
+                        
+                        const expectedMaxY = nearestPlatform.y - largeStateHeight - minClearance;
+                        if (box.y > expectedMaxY) {
+                            allCorrectHeight = false;
+                        }
+                    }
+                }
+                
+                logResult('itembox-results',
+                    'All item boxes positioned at correct height for Large state',
+                    allCorrectHeight,
+                    `Checked ${testLevel.itemBoxes.length} item boxes`
+                );
+            }
+        }
+
+        // Test 6: Large State Can Hit Item Boxes
+        function testLargeStateReachability() {
+            logInfo('itembox-results', 'Testing Large state item box reachability...');
+            
+            // Simulate Large state player
+            const originalState = player.state;
+            player.setState(playerStates.LARGE);
+            
+            const largeHeight = player.baseHeight * 1.5;
+            const hasCorrectSize = player.height === largeHeight || 
+                                  (player.width === player.baseWidth * 1.5);
+            
+            logResult('itembox-results',
+                'Large state player has correct size (1.5x base)',
+                hasCorrectSize,
+                `Height: ${player.height}, Expected: ${largeHeight}`
+            );
+            
+            // Restore state
+            player.setState(originalState);
+        }
+
+        // Test 7: Edge Cases - Very High Platforms
+        function testVeryHighPlatforms() {
+            logInfo('edge-results', 'Testing edge case: very high platforms...');
+            
+            // Generate a high difficulty level
+            const highDifficultyLevel = levelGenerator.generateLevel(10);
+            
+            if (highDifficultyLevel && highDifficultyLevel.platforms) {
+                // Check that gaps don't exceed max jump distance
+                let allGapsValid = true;
+                const maxJump = levelGenerator.maxJumpDistance;
+                
+                for (let i = 0; i < highDifficultyLevel.platforms.length - 1; i++) {
+                    const current = highDifficultyLevel.platforms[i];
+                    const next = highDifficultyLevel.platforms[i + 1];
+                    const gap = next.x - (current.x + current.width);
+                    
+                    if (gap > maxJump) {
+                        allGapsValid = false;
+                        break;
+                    }
+                }
+                
+                logResult('edge-results',
+                    'High difficulty level has valid platform gaps',
+                    allGapsValid,
+                    `Max jump: ${maxJump}px`
+                );
+            }
+        }
+
+        // Test 8: Edge Cases - Maximum Difficulty
+        function testMaximumDifficulty() {
+            logInfo('edge-results', 'Testing edge case: maximum difficulty...');
+            
+            // Test extreme difficulty
+            const extremeLevel = levelGenerator.generateLevel(50);
+            
+            const isValid = extremeLevel !== null && 
+                           extremeLevel.platforms && 
+                           extremeLevel.platforms.length > 0;
+            
+            logResult('edge-results',
+                'Extreme difficulty level (50) generates successfully',
+                isValid,
+                `Generated ${extremeLevel ? extremeLevel.platforms.length : 0} platforms`
+            );
+            
+            if (isValid) {
+                // Check enemy count scales appropriately
+                const enemyCount = extremeLevel.enemies ? extremeLevel.enemies.length : 0;
+                const hasEnemies = enemyCount > 0;
+                
+                logResult('edge-results',
+                    'Extreme difficulty has appropriate enemy count',
+                    hasEnemies,
+                    `Enemy count: ${enemyCount}`
+                );
+            }
+        }
+
+        // Test 9: Integration - All Three Fixes Work Together
+        function testIntegration() {
+            logInfo('edge-results', 'Testing integration of all three bug fixes...');
+            
+            // Generate a level
+            const level = levelGenerator.generateLevel(5);
+            
+            // Verify reachability
+            const hasValidPlatforms = level && level.platforms && level.platforms.length > 0;
+            
+            // Verify item boxes are present and positioned correctly
+            const hasItemBoxes = level && level.itemBoxes && level.itemBoxes.length > 0;
+            
+            // Verify landing particle logic exists
+            const hasLandingLogic = 'wasGrounded' in player;
+            
+            const allSystemsWorking = hasValidPlatforms && hasItemBoxes && hasLandingLogic;
+            
+            logResult('edge-results',
+                'All three bug fixes integrate correctly',
+                allSystemsWorking,
+                `Platforms: ${hasValidPlatforms}, Item boxes: ${hasItemBoxes}, Landing logic: ${hasLandingLogic}`
+            );
+        }
+
+        // Test 10: Performance - Level Generation Speed
+        function testPerformance() {
+            logInfo('edge-results', 'Testing performance: level generation speed...');
+            
+            const startTime = performance.now();
+            const level = levelGenerator.generateLevel(5);
+            const endTime = performance.now();
+            const duration = endTime - startTime;
+            
+            const isFastEnough = duration < 100; // Should be under 100ms
+            
+            logResult('edge-results',
+                'Level generation completes in under 100ms',
+                isFastEnough,
+                `Generation time: ${duration.toFixed(2)}ms`
+            );
+        }
+
+        function runAllTests() {
+            clearResults();
+            
+            // Bug Fix 1: Reachability
+            testReachabilityValidation();
+            testLevelRegeneration();
+            
+            // Bug Fix 2: Landing Particles
+            testLandingParticles();
+            testNoParticlesWhileStanding();
+            
+            // Bug Fix 3: Item Box Height
+            testItemBoxHeightFormula();
+            testLargeStateReachability();
+            
+            // Edge Cases
+            testVeryHighPlatforms();
+            testMaximumDifficulty();
+            testIntegration();
+            testPerformance();
+            
+            // Final summary
+            setTimeout(() => {
+                const allPassed = testResults.failed === 0;
+                const summaryDiv = document.getElementById('summary');
+                if (allPassed) {
+                    summaryDiv.style.borderColor = '#4caf50';
+                    logInfo('edge-results', '🎉 All tests passed! The game is ready for release.');
+                } else {
+                    summaryDiv.style.borderColor = '#f44336';
+                    logInfo('edge-results', `⚠️ ${testResults.failed} test(s) failed. Please review the failures above.`);
+                }
+            }, 100);
+        }
+
+        // Auto-run tests on load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>

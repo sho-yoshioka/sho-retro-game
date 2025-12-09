@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Progression Integration Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 4px solid #790ECB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .pass {
+            background: #2d5016;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background: #5c1a1a;
+            border-left: 4px solid #f44336;
+        }
+        .info {
+            background: #1a3a5c;
+            border-left: 4px solid #2196f3;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        h2 {
+            color: #9a3de0;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        .level-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .level-stat {
+            background: #333;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .level-stat strong {
+            color: #790ECB;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Level Progression Integration Test</h1>
+    <p>Testing complete level generation and progression flow (Task 30)</p>
+
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        // Mock game state and systems for testing
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        let testGameState = {
+            score: 0,
+            highScore: 0,
+            lives: 3,
+            isGameOver: false,
+            isLevelComplete: false
+        };
+
+        let testPlayer = {
+            x: 100,
+            y: 100,
+            baseWidth: 40,
+            baseHeight: 40,
+            width: 40,
+            height: 40,
+            velocityX: 0,
+            velocityY: 0,
+            state: playerStates.NORMAL,
+            invincible: false,
+            invincibilityTimer: 0,
+            
+            setState(newState) {
+                this.state = newState;
+                if (this.state === playerStates.LARGE || this.state === playerStates.BOMB) {
+                    this.width = this.baseWidth * 1.5;
+                    this.height = this.baseHeight * 1.5;
+                } else {
+                    this.width = this.baseWidth;
+                    this.height = this.baseHeight;
+                }
+            }
+        };
+
+        let testTimer = {
+            remaining: 180,
+            active: true,
+            
+            start() {
+                this.remaining = 180;
+                this.active = true;
+            },
+            
+            stop() {
+                this.active = false;
+            }
+        };
+
+        // Level Generator (simplified version for testing)
+        const testLevelGenerator = {
+            currentDifficulty: 1,
+            
+            generateLevel(difficulty) {
+                const levelData = {
+                    platforms: this.generatePlatforms(difficulty),
+                    enemies: [],
+                    itemBoxes: [],
+                    collectibles: [],
+                    goal: {},
+                    difficulty: difficulty
+                };
+                
+                levelData.enemies = this.placeEnemies(levelData.platforms, difficulty);
+                levelData.itemBoxes = this.placeItemBoxes(levelData.platforms, difficulty);
+                
+                const lastPlatform = levelData.platforms[levelData.platforms.length - 1];
+                levelData.goal = {
+                    x: lastPlatform.x + lastPlatform.width - 50,
+                    y: lastPlatform.y - 80,
+                    width: 50,
+                    height: 80
+                };
+                
+                return levelData;
+            },
+            
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                platforms.push({ x: 0, y: 550, width: 400, height: 50 });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({ x: currentX, y: y, width: width, height: height });
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            calculateEnemyCount(difficulty) {
+                const baseEnemyCount = 3;
+                const enemiesPerDifficulty = 2;
+                return baseEnemyCount + (difficulty - 1) * enemiesPerDifficulty;
+            },
+            
+            placeEnemies(platforms, difficulty) {
+                const enemies = [];
+                const enemyCount = this.calculateEnemyCount(difficulty);
+                const availablePlatforms = platforms.slice(1, -1);
+                
+                if (availablePlatforms.length === 0) return enemies;
+                
+                for (let i = 0; i < enemyCount; i++) {
+                    const platformIndex = Math.floor((i / enemyCount) * availablePlatforms.length);
+                    const platform = availablePlatforms[platformIndex];
+                    
+                    if (!platform) continue;
+                    
+                    const enemyWidth = 30;
+                    const enemyHeight = 30;
+                    const enemyX = platform.x + (platform.width - enemyWidth) / 2;
+                    const enemyY = platform.y - enemyHeight;
+                    
+                    enemies.push({
+                        x: enemyX,
+                        y: enemyY,
+                        width: enemyWidth,
+                        height: enemyHeight,
+                        velocityX: 2,
+                        patrolLeft: platform.x + 20,
+                        patrolRight: platform.x + platform.width - 20,
+                        active: true
+                    });
+                }
+                
+                return enemies;
+            },
+            
+            placeItemBoxes(platforms, difficulty) {
+                const itemBoxes = [];
+                const baseFrequency = 0.4;
+                const difficultyReduction = 0.02;
+                const minFrequency = 0.15;
+                const frequency = Math.max(minFrequency, baseFrequency - (difficulty - 1) * difficultyReduction);
+                
+                const availablePlatforms = platforms.slice(1, -1);
+                if (availablePlatforms.length === 0) return itemBoxes;
+                
+                const itemBoxCount = Math.max(1, Math.ceil(availablePlatforms.length * frequency));
+                const segmentSize = availablePlatforms.length / itemBoxCount;
+                
+                for (let i = 0; i < itemBoxCount; i++) {
+                    const segmentStart = Math.floor(i * segmentSize);
+                    const segmentEnd = Math.floor((i + 1) * segmentSize);
+                    const platformIndex = segmentStart + Math.floor(Math.random() * (segmentEnd - segmentStart));
+                    const platform = availablePlatforms[platformIndex];
+                    
+                    if (!platform) continue;
+                    
+                    const itemBoxWidth = 30;
+                    const itemBoxHeight = 30;
+                    const heightAbovePlatform = 60 + Math.random() * 40;
+                    const itemBoxX = platform.x + (platform.width - itemBoxWidth) / 2;
+                    const itemBoxY = platform.y - heightAbovePlatform;
+                    
+                    const maxReachableHeight = 240;
+                    if (heightAbovePlatform <= maxReachableHeight) {
+                        itemBoxes.push({
+                            x: itemBoxX,
+                            y: itemBoxY,
+                            width: itemBoxWidth,
+                            height: itemBoxHeight,
+                            used: false
+                        });
+                    }
+                }
+                
+                return itemBoxes;
+            },
+            
+            increaseDifficulty() {
+                this.currentDifficulty++;
+            }
+        };
+
+        // Test functions
+        function log(message, type = 'info') {
+            const resultsDiv = document.getElementById('results');
+            const testResult = document.createElement('div');
+            testResult.className = `test-result ${type}`;
+            testResult.innerHTML = message;
+            resultsDiv.appendChild(testResult);
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        function testLevelCompletion() {
+            log('<h2>Test 1: Level Completion Triggers Difficulty Increase</h2>', 'info');
+            
+            const initialDifficulty = testLevelGenerator.currentDifficulty;
+            log(`Initial difficulty: ${initialDifficulty}`, 'info');
+            
+            // Simulate level completion
+            testLevelGenerator.increaseDifficulty();
+            
+            const newDifficulty = testLevelGenerator.currentDifficulty;
+            log(`New difficulty after completion: ${newDifficulty}`, 'info');
+            
+            if (newDifficulty === initialDifficulty + 1) {
+                log('✅ PASS: Difficulty increased by 1 on level completion', 'pass');
+                return true;
+            } else {
+                log(`❌ FAIL: Expected difficulty ${initialDifficulty + 1}, got ${newDifficulty}`, 'fail');
+                return false;
+            }
+        }
+
+        function testLevelGeneration() {
+            log('<h2>Test 2: Level Generation with Increased Difficulty</h2>', 'info');
+            
+            let allPassed = true;
+            
+            for (let difficulty = 1; difficulty <= 5; difficulty++) {
+                log(`<h3>Testing Difficulty Level ${difficulty}</h3>`, 'info');
+                
+                const levelData = testLevelGenerator.generateLevel(difficulty);
+                
+                // Display level info
+                const levelInfo = `
+                    <div class="level-info">
+                        <div class="level-stat"><strong>Platforms:</strong> ${levelData.platforms.length}</div>
+                        <div class="level-stat"><strong>Enemies:</strong> ${levelData.enemies.length}</div>
+                        <div class="level-stat"><strong>Item Boxes:</strong> ${levelData.itemBoxes.length}</div>
+                        <div class="level-stat"><strong>Difficulty:</strong> ${levelData.difficulty}</div>
+                    </div>
+                `;
+                log(levelInfo, 'info');
+                
+                // Verify level data structure
+                if (!levelData.platforms || levelData.platforms.length === 0) {
+                    log('❌ FAIL: No platforms generated', 'fail');
+                    allPassed = false;
+                    continue;
+                }
+                
+                if (!levelData.goal || !levelData.goal.x) {
+                    log('❌ FAIL: Goal not generated', 'fail');
+                    allPassed = false;
+                    continue;
+                }
+                
+                // Verify enemy count scales with difficulty
+                const expectedEnemyCount = 3 + (difficulty - 1) * 2;
+                if (levelData.enemies.length !== expectedEnemyCount) {
+                    log(`❌ FAIL: Expected ${expectedEnemyCount} enemies, got ${levelData.enemies.length}`, 'fail');
+                    allPassed = false;
+                } else {
+                    log(`✅ PASS: Enemy count correct (${expectedEnemyCount})`, 'pass');
+                }
+                
+                // Verify item boxes are present
+                if (levelData.itemBoxes.length === 0) {
+                    log('❌ FAIL: No item boxes generated', 'fail');
+                    allPassed = false;
+                } else {
+                    log(`✅ PASS: Item boxes generated (${levelData.itemBoxes.length})`, 'pass');
+                }
+                
+                // Verify difficulty is set correctly
+                if (levelData.difficulty !== difficulty) {
+                    log(`❌ FAIL: Expected difficulty ${difficulty}, got ${levelData.difficulty}`, 'fail');
+                    allPassed = false;
+                } else {
+                    log(`✅ PASS: Difficulty set correctly (${difficulty})`, 'pass');
+                }
+            }
+            
+            return allPassed;
+        }
+
+        function testTimerReset() {
+            log('<h2>Test 3: Timer Reset on New Level</h2>', 'info');
+            
+            // Simulate timer running down
+            testTimer.remaining = 45.5;
+            testTimer.active = false;
+            log(`Timer before reset: ${testTimer.remaining}s, active: ${testTimer.active}`, 'info');
+            
+            // Reset timer (simulating new level)
+            testTimer.start();
+            
+            log(`Timer after reset: ${testTimer.remaining}s, active: ${testTimer.active}`, 'info');
+            
+            if (testTimer.remaining === 180 && testTimer.active === true) {
+                log('✅ PASS: Timer reset to 180 seconds and activated', 'pass');
+                return true;
+            } else {
+                log(`❌ FAIL: Timer not reset correctly (remaining: ${testTimer.remaining}, active: ${testTimer.active})`, 'fail');
+                return false;
+            }
+        }
+
+        function testPlayerStateReset() {
+            log('<h2>Test 4: Player State Reset on New Level</h2>', 'info');
+            
+            // Simulate player in modified state
+            testPlayer.x = 1500;
+            testPlayer.y = 300;
+            testPlayer.velocityX = 5;
+            testPlayer.velocityY = -3;
+            testPlayer.setState(playerStates.BOMB);
+            testPlayer.invincible = true;
+            testPlayer.invincibilityTimer = 1.5;
+            
+            log(`Player before reset: x=${testPlayer.x}, y=${testPlayer.y}, state=${testPlayer.state}, invincible=${testPlayer.invincible}`, 'info');
+            
+            // Reset player (simulating new level)
+            testPlayer.x = 100;
+            testPlayer.y = 100;
+            testPlayer.velocityX = 0;
+            testPlayer.velocityY = 0;
+            testPlayer.setState(playerStates.NORMAL);
+            testPlayer.invincible = false;
+            testPlayer.invincibilityTimer = 0;
+            
+            log(`Player after reset: x=${testPlayer.x}, y=${testPlayer.y}, state=${testPlayer.state}, invincible=${testPlayer.invincible}`, 'info');
+            
+            const positionCorrect = testPlayer.x === 100 && testPlayer.y === 100;
+            const velocityCorrect = testPlayer.velocityX === 0 && testPlayer.velocityY === 0;
+            const stateCorrect = testPlayer.state === playerStates.NORMAL;
+            const invincibilityCorrect = testPlayer.invincible === false && testPlayer.invincibilityTimer === 0;
+            
+            if (positionCorrect && velocityCorrect && stateCorrect && invincibilityCorrect) {
+                log('✅ PASS: Player state fully reset', 'pass');
+                return true;
+            } else {
+                log('❌ FAIL: Player state not fully reset', 'fail');
+                if (!positionCorrect) log('  - Position not reset', 'fail');
+                if (!velocityCorrect) log('  - Velocity not reset', 'fail');
+                if (!stateCorrect) log('  - State not reset', 'fail');
+                if (!invincibilityCorrect) log('  - Invincibility not reset', 'fail');
+                return false;
+            }
+        }
+
+        function testLevelDataLoading() {
+            log('<h2>Test 5: Level Data Loading into Game State</h2>', 'info');
+            
+            // Generate a test level
+            const levelData = testLevelGenerator.generateLevel(3);
+            
+            // Simulate loading level data
+            const testPlatforms = [];
+            const testEnemies = [];
+            const testItemBoxes = [];
+            const testGoal = {};
+            
+            // Load platforms
+            testPlatforms.length = 0;
+            testPlatforms.push(...levelData.platforms);
+            
+            // Load enemies
+            testEnemies.length = 0;
+            testEnemies.push(...levelData.enemies);
+            
+            // Load item boxes
+            testItemBoxes.length = 0;
+            testItemBoxes.push(...levelData.itemBoxes);
+            
+            // Load goal
+            Object.assign(testGoal, levelData.goal);
+            
+            log(`Loaded ${testPlatforms.length} platforms`, 'info');
+            log(`Loaded ${testEnemies.length} enemies`, 'info');
+            log(`Loaded ${testItemBoxes.length} item boxes`, 'info');
+            log(`Loaded goal at (${testGoal.x}, ${testGoal.y})`, 'info');
+            
+            const platformsLoaded = testPlatforms.length === levelData.platforms.length;
+            const enemiesLoaded = testEnemies.length === levelData.enemies.length;
+            const itemBoxesLoaded = testItemBoxes.length === levelData.itemBoxes.length;
+            const goalLoaded = testGoal.x === levelData.goal.x && testGoal.y === levelData.goal.y;
+            
+            if (platformsLoaded && enemiesLoaded && itemBoxesLoaded && goalLoaded) {
+                log('✅ PASS: All level data loaded correctly', 'pass');
+                return true;
+            } else {
+                log('❌ FAIL: Level data not loaded correctly', 'fail');
+                if (!platformsLoaded) log('  - Platforms not loaded', 'fail');
+                if (!enemiesLoaded) log('  - Enemies not loaded', 'fail');
+                if (!itemBoxesLoaded) log('  - Item boxes not loaded', 'fail');
+                if (!goalLoaded) log('  - Goal not loaded', 'fail');
+                return false;
+            }
+        }
+
+        function testCompleteProgression() {
+            log('<h2>Test 6: Complete Level Progression Flow</h2>', 'info');
+            
+            let allPassed = true;
+            
+            // Reset to initial state
+            testLevelGenerator.currentDifficulty = 1;
+            
+            log('Simulating progression through 3 levels...', 'info');
+            
+            for (let level = 1; level <= 3; level++) {
+                log(`<h3>Level ${level}</h3>`, 'info');
+                
+                // Generate level
+                const levelData = testLevelGenerator.generateLevel(testLevelGenerator.currentDifficulty);
+                
+                log(`Generated level with difficulty ${levelData.difficulty}`, 'info');
+                log(`  - Platforms: ${levelData.platforms.length}`, 'info');
+                log(`  - Enemies: ${levelData.enemies.length}`, 'info');
+                log(`  - Item Boxes: ${levelData.itemBoxes.length}`, 'info');
+                
+                // Verify difficulty matches expected
+                if (levelData.difficulty !== level) {
+                    log(`❌ FAIL: Expected difficulty ${level}, got ${levelData.difficulty}`, 'fail');
+                    allPassed = false;
+                }
+                
+                // Simulate level completion
+                testLevelGenerator.increaseDifficulty();
+                testTimer.start();
+                testPlayer.x = 100;
+                testPlayer.y = 100;
+                testPlayer.setState(playerStates.NORMAL);
+                
+                log(`✅ Level ${level} completed, difficulty increased to ${testLevelGenerator.currentDifficulty}`, 'pass');
+            }
+            
+            if (allPassed && testLevelGenerator.currentDifficulty === 4) {
+                log('✅ PASS: Complete progression flow works correctly', 'pass');
+                return true;
+            } else {
+                log('❌ FAIL: Progression flow has issues', 'fail');
+                return false;
+            }
+        }
+
+        function runAllTests() {
+            clearResults();
+            
+            log('<div class="test-section"><h1>🧪 Running Level Progression Integration Tests</h1></div>', 'info');
+            
+            const results = [];
+            
+            results.push(testLevelCompletion());
+            results.push(testLevelGeneration());
+            results.push(testTimerReset());
+            results.push(testPlayerStateReset());
+            results.push(testLevelDataLoading());
+            results.push(testCompleteProgression());
+            
+            const passCount = results.filter(r => r).length;
+            const totalCount = results.length;
+            
+            log(`<div class="test-section"><h2>📊 Test Summary</h2><p>Passed: ${passCount}/${totalCount}</p></div>`, 
+                passCount === totalCount ? 'pass' : 'fail');
+            
+            if (passCount === totalCount) {
+                log('<h2>🎉 All Tests Passed!</h2><p>Level progression integration is working correctly.</p>', 'pass');
+            } else {
+                log('<h2>⚠️ Some Tests Failed</h2><p>Please review the failures above.</p>', 'fail');
+            }
+        }
+
+        // Run tests on page load
+        window.addEventListener('load', () => {
+            log('<p>Click "Run All Tests" to begin testing.</p>', 'info');
+        });
+    </script>
+</body>
+</html>

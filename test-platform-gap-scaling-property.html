@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Test: Platform Gap Scaling</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+        .pass { color: #4CAF50; font-weight: bold; }
+        .fail { color: #f44336; font-weight: bold; }
+        .info { color: #2196F3; }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #5a0a9a;
+        }
+        pre {
+            background-color: #1a1a1a;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Property-Based Test: Platform Gap Scaling</h1>
+    
+    <div class="test-section">
+        <h2>Feature: super-kiro-world-platformer, Property 55: Platform gaps scale with difficulty</h2>
+        <p><strong>Validates: Requirements 15.2</strong></p>
+        <p>Property: <em>For any generated level, platform gap distances should increase proportionally with the difficulty level.</em></p>
+        
+        <button onclick="runPropertyTest()">Run Property Test (100 iterations)</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        // Feature: super-kiro-world-platformer, Property 55: Platform gaps scale with difficulty
+        // Validates: Requirements 15.2
+        
+        // Level Generator (copied from game.js)
+        const levelGenerator = {
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                // Starting platform (always safe and wide)
+                platforms.push({
+                    x: 0,
+                    y: 550,
+                    width: 400,
+                    height: 50
+                });
+                
+                // Generate platforms with increasing gaps based on difficulty
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                // Calculate gap parameters based on difficulty
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: y,
+                        width: width,
+                        height: height
+                    });
+                    
+                    currentX += width;
+                }
+                
+                return platforms;
+            }
+        };
+
+        function calculateAverageGap(platforms) {
+            const gaps = [];
+            for (let i = 1; i < platforms.length; i++) {
+                const prevPlatform = platforms[i - 1];
+                const currentPlatform = platforms[i];
+                const gap = currentPlatform.x - (prevPlatform.x + prevPlatform.width);
+                gaps.push(gap);
+            }
+            return gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+        }
+
+        function runPropertyTest() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<h3>Running Property Test...</h3>';
+            
+            const iterations = 100;
+            let passCount = 0;
+            let failCount = 0;
+            const failures = [];
+            
+            // Test the property: average gaps should increase with difficulty
+            const difficultyLevels = [1, 3, 5, 7, 10, 15];
+            const avgGapsByDifficulty = {};
+            
+            // Collect average gaps for each difficulty level
+            for (const difficulty of difficultyLevels) {
+                const gaps = [];
+                for (let i = 0; i < iterations; i++) {
+                    const platforms = levelGenerator.generatePlatforms(difficulty);
+                    const avgGap = calculateAverageGap(platforms);
+                    gaps.push(avgGap);
+                }
+                avgGapsByDifficulty[difficulty] = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+            }
+            
+            // Property 1: Average gaps should increase monotonically with difficulty
+            let monotonicallyIncreasing = true;
+            for (let i = 1; i < difficultyLevels.length; i++) {
+                const prevDifficulty = difficultyLevels[i - 1];
+                const currentDifficulty = difficultyLevels[i];
+                const prevAvgGap = avgGapsByDifficulty[prevDifficulty];
+                const currentAvgGap = avgGapsByDifficulty[currentDifficulty];
+                
+                if (currentAvgGap <= prevAvgGap) {
+                    monotonicallyIncreasing = false;
+                    failures.push({
+                        property: 'Monotonic increase',
+                        difficulty1: prevDifficulty,
+                        avgGap1: prevAvgGap,
+                        difficulty2: currentDifficulty,
+                        avgGap2: currentAvgGap,
+                        reason: `Average gap at difficulty ${currentDifficulty} (${currentAvgGap.toFixed(2)}) is not greater than at difficulty ${prevDifficulty} (${prevAvgGap.toFixed(2)})`
+                    });
+                }
+            }
+            
+            if (monotonicallyIncreasing) {
+                passCount++;
+            } else {
+                failCount++;
+            }
+            
+            // Property 2: All gaps must be within maximum jump distance
+            let allGapsValid = true;
+            const maxJumpDistance = 280;
+            
+            for (let i = 0; i < iterations; i++) {
+                // Test with random difficulty between 1 and 20
+                const difficulty = Math.floor(Math.random() * 20) + 1;
+                const platforms = levelGenerator.generatePlatforms(difficulty);
+                
+                for (let j = 1; j < platforms.length; j++) {
+                    const prevPlatform = platforms[j - 1];
+                    const currentPlatform = platforms[j];
+                    const gap = currentPlatform.x - (prevPlatform.x + prevPlatform.width);
+                    
+                    if (gap > maxJumpDistance) {
+                        allGapsValid = false;
+                        failures.push({
+                            property: 'Maximum jump distance',
+                            difficulty: difficulty,
+                            gap: gap,
+                            maxAllowed: maxJumpDistance,
+                            reason: `Gap ${gap.toFixed(2)} exceeds maximum jump distance ${maxJumpDistance}`
+                        });
+                        break;
+                    }
+                }
+                
+                if (!allGapsValid) break;
+            }
+            
+            if (allGapsValid) {
+                passCount++;
+            } else {
+                failCount++;
+            }
+            
+            // Property 3: Gaps should have minimum value
+            let allGapsAboveMinimum = true;
+            const minGap = 80;
+            
+            for (let i = 0; i < iterations; i++) {
+                const difficulty = Math.floor(Math.random() * 20) + 1;
+                const platforms = levelGenerator.generatePlatforms(difficulty);
+                
+                for (let j = 1; j < platforms.length; j++) {
+                    const prevPlatform = platforms[j - 1];
+                    const currentPlatform = platforms[j];
+                    const gap = currentPlatform.x - (prevPlatform.x + prevPlatform.width);
+                    
+                    if (gap < minGap - 1) { // Allow small floating point error
+                        allGapsAboveMinimum = false;
+                        failures.push({
+                            property: 'Minimum gap',
+                            difficulty: difficulty,
+                            gap: gap,
+                            minRequired: minGap,
+                            reason: `Gap ${gap.toFixed(2)} is below minimum ${minGap}`
+                        });
+                        break;
+                    }
+                }
+                
+                if (!allGapsAboveMinimum) break;
+            }
+            
+            if (allGapsAboveMinimum) {
+                passCount++;
+            } else {
+                failCount++;
+            }
+            
+            // Display results
+            resultsDiv.innerHTML += `<h3>Test Results (${iterations} iterations per difficulty level)</h3>`;
+            resultsDiv.innerHTML += `<p class="info">Tested difficulty levels: ${difficultyLevels.join(', ')}</p>`;
+            
+            resultsDiv.innerHTML += '<h4>Average Gaps by Difficulty:</h4><pre>';
+            for (const difficulty of difficultyLevels) {
+                resultsDiv.innerHTML += `Difficulty ${difficulty}: ${avgGapsByDifficulty[difficulty].toFixed(2)} pixels\n`;
+            }
+            resultsDiv.innerHTML += '</pre>';
+            
+            resultsDiv.innerHTML += '<h4>Property Checks:</h4>';
+            resultsDiv.innerHTML += `<p class="${monotonicallyIncreasing ? 'pass' : 'fail'}">✓ Property 1: Average gaps increase monotonically with difficulty - ${monotonicallyIncreasing ? 'PASS' : 'FAIL'}</p>`;
+            resultsDiv.innerHTML += `<p class="${allGapsValid ? 'pass' : 'fail'}">✓ Property 2: All gaps within maximum jump distance (280) - ${allGapsValid ? 'PASS' : 'FAIL'}</p>`;
+            resultsDiv.innerHTML += `<p class="${allGapsAboveMinimum ? 'pass' : 'fail'}">✓ Property 3: All gaps above minimum (80) - ${allGapsAboveMinimum ? 'PASS' : 'FAIL'}</p>`;
+            
+            if (failures.length > 0) {
+                resultsDiv.innerHTML += '<h4>Failures:</h4><pre>';
+                failures.forEach(failure => {
+                    resultsDiv.innerHTML += JSON.stringify(failure, null, 2) + '\n\n';
+                });
+                resultsDiv.innerHTML += '</pre>';
+            }
+            
+            const allPassed = passCount === 3 && failCount === 0;
+            resultsDiv.innerHTML += `<h3 class="${allPassed ? 'pass' : 'fail'}">Overall Result: ${allPassed ? 'ALL PROPERTIES PASSED' : 'SOME PROPERTIES FAILED'}</h3>`;
+            resultsDiv.innerHTML += `<p>Passed: ${passCount}/3, Failed: ${failCount}/3</p>`;
+        }
+    </script>
+</body>
+</html>

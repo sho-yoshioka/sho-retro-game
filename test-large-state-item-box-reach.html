@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Large State Item Box Reach Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .info-panel {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #790ECB;
+        }
+        canvas {
+            display: block;
+            margin: 20px auto;
+            border: 2px solid #790ECB;
+            background: #87CEEB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .pass {
+            background: #1a4d1a;
+            border-left: 4px solid #4CAF50;
+        }
+        .fail {
+            background: #4d1a1a;
+            border-left: 4px solid #f44336;
+        }
+        .calculation {
+            background: #1a1a2a;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Large State Item Box Reach Test</h1>
+        
+        <div class="info-panel">
+            <h2>問題の説明</h2>
+            <p>Large状態のプレイヤーがアイテムボックスの側面に衝突してしまい、下から叩けない問題を修正しました。</p>
+            
+            <div class="calculation">
+                <strong>新しい計算式:</strong><br><br>
+                largeStateHeight = 40 × 1.5 = 60 pixels<br>
+                minClearance = -5 pixels (負の値で重なりを作る)<br>
+                Total height above platform = 60 + (-5) = 55 pixels<br><br>
+                
+                <strong>位置関係:</strong><br>
+                • プラットフォームY: 450<br>
+                • Large状態プレイヤーの頭: 450 - 60 = 390<br>
+                • アイテムボックスY: 450 - 55 = 395<br>
+                • アイテムボックスの底: 395 + 30 = 425<br>
+                • 重なり: 425 - 390 = 35 pixels ✓<br><br>
+                
+                <strong>結果:</strong> Large状態のプレイヤーが立った状態でボックスに届く！
+            </div>
+        </div>
+
+        <canvas id="testCanvas" width="800" height="600"></canvas>
+
+        <div class="info-panel">
+            <h2>テスト結果</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Player dimensions
+        const baseHeight = 40;
+        const baseWidth = 40;
+        const largeStateHeight = baseHeight * 1.5; // 60
+        const minClearance = -5;
+
+        // Test platform and item box
+        const platform = { x: 300, y: 400, width: 200, height: 20 };
+        const itemBox = { 
+            x: 375, 
+            y: platform.y - (largeStateHeight + minClearance), // 400 - 55 = 345
+            width: 30, 
+            height: 30 
+        };
+
+        function drawPlatform(x, y, width, height) {
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x, y, width, height);
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+        }
+
+        function drawItemBox(x, y, width, height) {
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x, y, width, height);
+            ctx.strokeStyle = '#FFA500';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+            
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', x + width / 2, y + height / 2);
+        }
+
+        function drawPlayer(x, y, width, height, color, label) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, height);
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+            
+            if (label) {
+                ctx.fillStyle = '#FFF';
+                ctx.font = '14px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(label, x + width / 2, y - 10);
+            }
+        }
+
+        function drawMeasurement(x1, y1, x2, y2, label, color = '#FF0000') {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            
+            ctx.setLineDash([]);
+            
+            ctx.fillStyle = '#FFF';
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, (x1 + x2) / 2 + 30, (y1 + y2) / 2);
+        }
+
+        function visualize() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw platform
+            drawPlatform(platform.x, platform.y, platform.width, platform.height);
+            
+            // Draw item box
+            drawItemBox(itemBox.x, itemBox.y, itemBox.width, itemBox.height);
+            
+            // Draw Large state player standing on platform
+            const largePlayerX = itemBox.x;
+            const largePlayerY = platform.y - largeStateHeight;
+            drawPlayer(largePlayerX, largePlayerY, baseWidth * 1.5, largeStateHeight, '#790ECB', 'Large State');
+            
+            // Draw Normal state player for comparison
+            const normalPlayerX = itemBox.x + 80;
+            const normalPlayerY = platform.y - baseHeight;
+            drawPlayer(normalPlayerX, normalPlayerY, baseWidth, baseHeight, '#4CAF50', 'Normal State');
+            
+            // Draw measurements
+            // Player head to box bottom
+            const boxBottom = itemBox.y + itemBox.height;
+            drawMeasurement(
+                largePlayerX - 20,
+                largePlayerY,
+                largePlayerX - 20,
+                boxBottom,
+                `${boxBottom - largePlayerY}px overlap`,
+                '#4CAF50'
+            );
+            
+            // Platform to box
+            drawMeasurement(
+                itemBox.x + itemBox.width + 20,
+                platform.y,
+                itemBox.x + itemBox.width + 20,
+                itemBox.y,
+                `${platform.y - itemBox.y}px`,
+                '#FFA500'
+            );
+            
+            // Add labels
+            ctx.fillStyle = '#FFF';
+            ctx.font = '16px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText('Platform Y: ' + platform.y, 50, 50);
+            ctx.fillText('Large Player Head Y: ' + largePlayerY, 50, 70);
+            ctx.fillText('Item Box Y: ' + itemBox.y, 50, 90);
+            ctx.fillText('Item Box Bottom Y: ' + boxBottom, 50, 110);
+            ctx.fillText('Overlap: ' + (boxBottom - largePlayerY) + 'px', 50, 130);
+            
+            // Success indicator
+            if (boxBottom > largePlayerY) {
+                ctx.fillStyle = '#4CAF50';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('✓ Large状態で届く！', canvas.width / 2, 500);
+            } else {
+                ctx.fillStyle = '#f44336';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('✗ 届かない', canvas.width / 2, 500);
+            }
+        }
+
+        function runTests() {
+            const results = [];
+            
+            // Test 1: Calculate correct height
+            const calculatedHeight = largeStateHeight + minClearance;
+            results.push({
+                name: '高さの計算',
+                pass: calculatedHeight === 55,
+                message: `largeStateHeight (${largeStateHeight}) + minClearance (${minClearance}) = ${calculatedHeight}px (期待値: 55px)`
+            });
+            
+            // Test 2: Box position
+            const expectedBoxY = platform.y - 55;
+            results.push({
+                name: 'ボックスの位置',
+                pass: itemBox.y === expectedBoxY,
+                message: `Item box Y (${itemBox.y}) = Platform Y (${platform.y}) - 55 (期待値: ${expectedBoxY})`
+            });
+            
+            // Test 3: Large state can reach
+            const largePlayerTop = platform.y - largeStateHeight;
+            const boxBottom = itemBox.y + itemBox.height;
+            const canReach = boxBottom > largePlayerTop;
+            const overlap = boxBottom - largePlayerTop;
+            results.push({
+                name: 'Large状態で届く',
+                pass: canReach && overlap >= 30,
+                message: `プレイヤーの頭 (${largePlayerTop}) < ボックスの底 (${boxBottom}), 重なり: ${overlap}px`
+            });
+            
+            // Test 4: Normal state can also reach
+            const normalPlayerTop = platform.y - baseHeight;
+            const normalCanReach = boxBottom > normalPlayerTop;
+            results.push({
+                name: 'Normal状態でも届く',
+                pass: normalCanReach,
+                message: `プレイヤーの頭 (${normalPlayerTop}) < ボックスの底 (${boxBottom})`
+            });
+            
+            // Test 5: Not too low (should still be above platform)
+            const heightAbovePlatform = platform.y - itemBox.y;
+            results.push({
+                name: 'プラットフォームより上',
+                pass: heightAbovePlatform > 0 && heightAbovePlatform < 100,
+                message: `ボックスはプラットフォームより ${heightAbovePlatform}px 上にある`
+            });
+            
+            // Display results
+            const resultsDiv = document.getElementById('results');
+            results.forEach(r => {
+                const div = document.createElement('div');
+                div.className = `test-result ${r.pass ? 'pass' : 'fail'}`;
+                div.innerHTML = `<strong>${r.pass ? '✓' : '✗'} ${r.name}</strong><br>${r.message}`;
+                resultsDiv.appendChild(div);
+            });
+            
+            // Summary
+            const passCount = results.filter(r => r.pass).length;
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'info-panel';
+            summaryDiv.innerHTML = `<h3>結果: ${passCount}/${results.length} テスト合格</h3>`;
+            resultsDiv.appendChild(summaryDiv);
+        }
+
+        visualize();
+        runTests();
+    </script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player State Machine Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #2a2a2a;
+            border-radius: 5px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .pass {
+            background: #2d5016;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background: #5d1616;
+            border-left: 4px solid #f44336;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        .player-state {
+            margin: 10px 0;
+            padding: 10px;
+            background: #3a3a3a;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Player State Machine Test</h1>
+    
+    <div class="test-section">
+        <h2>Current Player State</h2>
+        <div class="player-state">
+            <div>State: <strong id="currentState">-</strong></div>
+            <div>Size: <strong id="currentSize">-</strong></div>
+            <div>Invincible: <strong id="invincibleStatus">-</strong></div>
+            <div>Invincibility Timer: <strong id="invincibilityTimer">-</strong></div>
+        </div>
+        
+        <h3>Manual Controls</h3>
+        <button onclick="testSetState('normal')">Set Normal</button>
+        <button onclick="testSetState('large')">Set Large</button>
+        <button onclick="testSetState('bomb')">Set Bomb</button>
+        <button onclick="testTakeDamage(1)">Take 1 Damage</button>
+        <button onclick="testTakeDamage(2)">Take 2 Damage (Bomb)</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>Automated Tests</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <div id="testResults"></div>
+    </div>
+
+    <script>
+        // Player State Enumeration
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        // Simplified player object for testing
+        const player = {
+            x: 100,
+            y: 100,
+            baseWidth: 40,
+            baseHeight: 40,
+            width: 40,
+            height: 40,
+            state: playerStates.NORMAL,
+            invincible: false,
+            invincibilityTimer: 0,
+            invincibilityDuration: 2.0,
+            lives: 3,
+            
+            setState(newState) {
+                const oldState = this.state;
+                this.state = newState;
+                this.updateSize();
+                
+                if (oldState === playerStates.NORMAL && newState === playerStates.LARGE) {
+                    const heightDiff = this.height - this.baseHeight;
+                    this.y -= heightDiff;
+                }
+            },
+            
+            updateSize() {
+                if (this.state === playerStates.LARGE || this.state === playerStates.BOMB) {
+                    this.width = this.baseWidth * 1.5;
+                    this.height = this.baseHeight * 1.5;
+                } else {
+                    this.width = this.baseWidth;
+                    this.height = this.baseHeight;
+                }
+            },
+            
+            getSize() {
+                return { width: this.width, height: this.height };
+            },
+            
+            takeDamage(damageAmount = 1) {
+                if (this.invincible) {
+                    return;
+                }
+                
+                if (damageAmount >= 2) {
+                    const oldHeight = this.height;
+                    this.setState(playerStates.NORMAL);
+                    const heightDiff = oldHeight - this.height;
+                    this.y += heightDiff;
+                    
+                    if (this.state === playerStates.NORMAL) {
+                        this.lives--;
+                    }
+                } else {
+                    if (this.state === playerStates.BOMB) {
+                        this.setState(playerStates.LARGE);
+                    } else if (this.state === playerStates.LARGE) {
+                        const oldHeight = this.height;
+                        this.setState(playerStates.NORMAL);
+                        const heightDiff = oldHeight - this.height;
+                        this.y += heightDiff;
+                    } else {
+                        this.lives--;
+                    }
+                }
+                
+                this.invincible = true;
+                this.invincibilityTimer = this.invincibilityDuration;
+            },
+            
+            updateInvincibility(deltaTime) {
+                if (this.invincible) {
+                    this.invincibilityTimer -= deltaTime;
+                    
+                    if (this.invincibilityTimer <= 0) {
+                        this.invincible = false;
+                        this.invincibilityTimer = 0;
+                    }
+                }
+            },
+            
+            reset() {
+                this.state = playerStates.NORMAL;
+                this.updateSize();
+                this.invincible = false;
+                this.invincibilityTimer = 0;
+                this.lives = 3;
+                this.x = 100;
+                this.y = 100;
+            }
+        };
+
+        function updateDisplay() {
+            document.getElementById('currentState').textContent = player.state;
+            document.getElementById('currentSize').textContent = `${player.width}x${player.height}`;
+            document.getElementById('invincibleStatus').textContent = player.invincible ? 'Yes' : 'No';
+            document.getElementById('invincibilityTimer').textContent = player.invincibilityTimer.toFixed(2);
+        }
+
+        function testSetState(state) {
+            player.setState(playerStates[state.toUpperCase()]);
+            updateDisplay();
+        }
+
+        function testTakeDamage(amount) {
+            player.takeDamage(amount);
+            updateDisplay();
+        }
+
+        function addTestResult(name, passed, message) {
+            const resultsDiv = document.getElementById('testResults');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            resultDiv.innerHTML = `<strong>${passed ? '✓' : '✗'} ${name}</strong><br>${message}`;
+            resultsDiv.appendChild(resultDiv);
+        }
+
+        function runAllTests() {
+            document.getElementById('testResults').innerHTML = '';
+            
+            // Test 1: Initial state is Normal
+            player.reset();
+            addTestResult(
+                'Initial State',
+                player.state === playerStates.NORMAL,
+                `Expected: normal, Got: ${player.state}`
+            );
+            
+            // Test 2: Normal state has base size
+            player.reset();
+            addTestResult(
+                'Normal State Size',
+                player.width === 40 && player.height === 40,
+                `Expected: 40x40, Got: ${player.width}x${player.height}`
+            );
+            
+            // Test 3: Large state has 1.5x size
+            player.reset();
+            player.setState(playerStates.LARGE);
+            addTestResult(
+                'Large State Size',
+                player.width === 60 && player.height === 60,
+                `Expected: 60x60, Got: ${player.width}x${player.height}`
+            );
+            
+            // Test 4: Bomb state has 1.5x size
+            player.reset();
+            player.setState(playerStates.BOMB);
+            addTestResult(
+                'Bomb State Size',
+                player.width === 60 && player.height === 60,
+                `Expected: 60x60, Got: ${player.width}x${player.height}`
+            );
+            
+            // Test 5: Normal state damage loses life
+            player.reset();
+            const initialLives = player.lives;
+            player.takeDamage(1);
+            addTestResult(
+                'Normal State Damage Loses Life',
+                player.lives === initialLives - 1,
+                `Expected lives: ${initialLives - 1}, Got: ${player.lives}`
+            );
+            
+            // Test 6: Large state damage transitions to Normal
+            player.reset();
+            player.setState(playerStates.LARGE);
+            const livesBeforeDamage = player.lives;
+            player.takeDamage(1);
+            addTestResult(
+                'Large State Damage Transitions to Normal',
+                player.state === playerStates.NORMAL && player.lives === livesBeforeDamage,
+                `Expected state: normal, lives: ${livesBeforeDamage}, Got state: ${player.state}, lives: ${player.lives}`
+            );
+            
+            // Test 7: Bomb state damage transitions to Large
+            player.reset();
+            player.setState(playerStates.BOMB);
+            const livesBeforeBombDamage = player.lives;
+            player.takeDamage(1);
+            addTestResult(
+                'Bomb State Damage Transitions to Large',
+                player.state === playerStates.LARGE && player.lives === livesBeforeBombDamage,
+                `Expected state: large, lives: ${livesBeforeBombDamage}, Got state: ${player.state}, lives: ${player.lives}`
+            );
+            
+            // Test 8: Bomb self-damage resets to Normal
+            player.reset();
+            player.setState(playerStates.BOMB);
+            player.takeDamage(2);
+            addTestResult(
+                'Bomb Self-Damage Resets to Normal',
+                player.state === playerStates.NORMAL,
+                `Expected state: normal, Got: ${player.state}`
+            );
+            
+            // Test 9: Damage grants invincibility
+            player.reset();
+            player.takeDamage(1);
+            addTestResult(
+                'Damage Grants Invincibility',
+                player.invincible === true && player.invincibilityTimer > 0,
+                `Expected invincible: true, timer > 0, Got invincible: ${player.invincible}, timer: ${player.invincibilityTimer}`
+            );
+            
+            // Test 10: Invincibility prevents damage
+            player.reset();
+            player.setState(playerStates.LARGE);
+            player.takeDamage(1); // First damage
+            const stateAfterFirstDamage = player.state;
+            player.takeDamage(1); // Second damage while invincible
+            addTestResult(
+                'Invincibility Prevents Damage',
+                player.state === stateAfterFirstDamage,
+                `Expected state unchanged: ${stateAfterFirstDamage}, Got: ${player.state}`
+            );
+            
+            // Test 11: Invincibility timer decreases
+            player.reset();
+            player.takeDamage(1);
+            const initialTimer = player.invincibilityTimer;
+            player.updateInvincibility(0.5);
+            addTestResult(
+                'Invincibility Timer Decreases',
+                player.invincibilityTimer < initialTimer,
+                `Expected timer < ${initialTimer}, Got: ${player.invincibilityTimer}`
+            );
+            
+            // Test 12: Invincibility expires
+            player.reset();
+            player.takeDamage(1);
+            player.updateInvincibility(3.0); // More than invincibilityDuration
+            addTestResult(
+                'Invincibility Expires',
+                player.invincible === false && player.invincibilityTimer === 0,
+                `Expected invincible: false, timer: 0, Got invincible: ${player.invincible}, timer: ${player.invincibilityTimer}`
+            );
+            
+            updateDisplay();
+        }
+
+        // Initialize display
+        updateDisplay();
+    </script>
+</body>
+</html>

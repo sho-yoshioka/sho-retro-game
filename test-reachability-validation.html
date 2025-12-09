@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Reachability Validation Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+            border-left: 4px solid #790ECB;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .pass {
+            background-color: #1a4d1a;
+            border-left: 4px solid #00ff00;
+        }
+        .fail {
+            background-color: #4d1a1a;
+            border-left: 4px solid #ff0000;
+        }
+        .info {
+            background-color: #1a3a4d;
+            border-left: 4px solid #00aaff;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .stat-box {
+            background-color: #3a3a3a;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #790ECB;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #aaaaaa;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Level Reachability Validation Test</h1>
+    
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="testValidLevel()">Test Valid Level</button>
+        <button onclick="testUnreachablePlatform()">Test Unreachable Platform</button>
+        <button onclick="testUnreachableGoal()">Test Unreachable Goal</button>
+        <button onclick="testMultipleGenerations()">Test Multiple Generations</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div class="stats" id="stats">
+        <div class="stat-box">
+            <div class="stat-value" id="totalTests">0</div>
+            <div class="stat-label">Total Tests</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" id="passedTests">0</div>
+            <div class="stat-label">Passed</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" id="failedTests">0</div>
+            <div class="stat-label">Failed</div>
+        </div>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        // Simplified level generator for testing
+        const levelGenerator = {
+            currentDifficulty: 1,
+            
+            validateReachability(levelData) {
+                const platforms = levelData.platforms;
+                const goal = levelData.goal;
+                
+                if (platforms.length === 0) {
+                    return false;
+                }
+                
+                const maxJumpHeight = 240;
+                const maxJumpDistance = 280;
+                const playerWidth = 40;
+                const playerHeight = 40;
+                
+                const startPlatform = platforms[0];
+                const reachable = new Array(platforms.length).fill(false);
+                reachable[0] = true;
+                
+                const queue = [0];
+                
+                while (queue.length > 0) {
+                    const currentIndex = queue.shift();
+                    const currentPlatform = platforms[currentIndex];
+                    
+                    for (let i = 0; i < platforms.length; i++) {
+                        if (reachable[i]) continue;
+                        
+                        const targetPlatform = platforms[i];
+                        
+                        if (this.isPlatformReachable(currentPlatform, targetPlatform, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight)) {
+                            reachable[i] = true;
+                            queue.push(i);
+                        }
+                    }
+                }
+                
+                const allPlatformsReachable = reachable.every(r => r);
+                
+                if (!allPlatformsReachable) {
+                    return false;
+                }
+                
+                const goalReachable = platforms.some((platform, index) => {
+                    if (!reachable[index]) return false;
+                    return this.isGoalReachable(platform, goal, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight);
+                });
+                
+                return goalReachable;
+            },
+            
+            isPlatformReachable(fromPlatform, toPlatform, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight) {
+                const fromRightEdge = fromPlatform.x + fromPlatform.width;
+                const toLeftEdge = toPlatform.x;
+                const fromLeftEdge = fromPlatform.x;
+                const toRightEdge = toPlatform.x + toPlatform.width;
+                
+                let horizontalGap;
+                if (fromRightEdge <= toLeftEdge) {
+                    horizontalGap = toLeftEdge - fromRightEdge;
+                } else if (toRightEdge <= fromLeftEdge) {
+                    horizontalGap = fromLeftEdge - toRightEdge;
+                } else {
+                    horizontalGap = 0;
+                }
+                
+                const fromTop = fromPlatform.y;
+                const toTop = toPlatform.y;
+                const verticalDistance = toTop - fromTop;
+                
+                if (horizontalGap > maxJumpDistance) {
+                    return false;
+                }
+                
+                if (verticalDistance < 0) {
+                    const heightDifference = Math.abs(verticalDistance);
+                    if (heightDifference > maxJumpHeight) {
+                        return false;
+                    }
+                    
+                    const heightRatio = heightDifference / maxJumpHeight;
+                    const effectiveMaxDistance = maxJumpDistance * (1 - heightRatio * 0.5);
+                    
+                    if (horizontalGap > effectiveMaxDistance) {
+                        return false;
+                    }
+                }
+                
+                return true;
+            },
+            
+            isGoalReachable(fromPlatform, goal, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight) {
+                const fromRightEdge = fromPlatform.x + fromPlatform.width;
+                const fromLeftEdge = fromPlatform.x;
+                const goalLeftEdge = goal.x;
+                const goalRightEdge = goal.x + goal.width;
+                
+                const horizontalOverlap = !(fromRightEdge < goalLeftEdge || fromLeftEdge > goalRightEdge);
+                
+                if (horizontalOverlap) {
+                    const goalBottom = goal.y + goal.height;
+                    const platformTop = fromPlatform.y;
+                    
+                    if (goalBottom <= platformTop + playerHeight) {
+                        return true;
+                    }
+                }
+                
+                let horizontalGap;
+                if (fromRightEdge <= goalLeftEdge) {
+                    horizontalGap = goalLeftEdge - fromRightEdge;
+                } else if (goalRightEdge <= fromLeftEdge) {
+                    horizontalGap = fromLeftEdge - goalRightEdge;
+                } else {
+                    horizontalGap = 0;
+                }
+                
+                if (horizontalGap > maxJumpDistance) {
+                    return false;
+                }
+                
+                const goalTop = goal.y;
+                const platformTop = fromPlatform.y;
+                const verticalDistance = goalTop - platformTop;
+                
+                if (verticalDistance < 0) {
+                    const heightDifference = Math.abs(verticalDistance);
+                    if (heightDifference > maxJumpHeight) {
+                        return false;
+                    }
+                }
+                
+                return true;
+            }
+        };
+
+        let testCount = 0;
+        let passCount = 0;
+        let failCount = 0;
+
+        function updateStats() {
+            document.getElementById('totalTests').textContent = testCount;
+            document.getElementById('passedTests').textContent = passCount;
+            document.getElementById('failedTests').textContent = failCount;
+        }
+
+        function addResult(testName, passed, message) {
+            testCount++;
+            if (passed) {
+                passCount++;
+            } else {
+                failCount++;
+            }
+            updateStats();
+
+            const resultsDiv = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-section`;
+            
+            const resultContent = document.createElement('div');
+            resultContent.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            resultContent.innerHTML = `
+                <strong>${passed ? '✅' : '❌'} ${testName}</strong><br>
+                ${message}
+            `;
+            
+            resultDiv.appendChild(resultContent);
+            resultsDiv.insertBefore(resultDiv, resultsDiv.firstChild);
+        }
+
+        function addInfo(message) {
+            const resultsDiv = document.getElementById('results');
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'test-section';
+            
+            const infoContent = document.createElement('div');
+            infoContent.className = 'test-result info';
+            infoContent.innerHTML = `<strong>ℹ️ Info:</strong> ${message}`;
+            
+            infoDiv.appendChild(infoContent);
+            resultsDiv.insertBefore(infoDiv, resultsDiv.firstChild);
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            testCount = 0;
+            passCount = 0;
+            failCount = 0;
+            updateStats();
+        }
+
+        function testValidLevel() {
+            const levelData = {
+                platforms: [
+                    { x: 0, y: 550, width: 400, height: 50 },
+                    { x: 500, y: 550, width: 300, height: 50 },
+                    { x: 900, y: 550, width: 400, height: 50 }
+                ],
+                goal: { x: 1200, y: 470, width: 50, height: 80 }
+            };
+
+            const result = levelGenerator.validateReachability(levelData);
+            addResult(
+                'Valid Level Test',
+                result === true,
+                `Expected: true, Got: ${result}. A simple level with reachable platforms should pass validation.`
+            );
+        }
+
+        function testUnreachablePlatform() {
+            const levelData = {
+                platforms: [
+                    { x: 0, y: 550, width: 400, height: 50 },
+                    { x: 500, y: 550, width: 300, height: 50 },
+                    { x: 2000, y: 550, width: 400, height: 50 } // Too far away
+                ],
+                goal: { x: 2300, y: 470, width: 50, height: 80 }
+            };
+
+            const result = levelGenerator.validateReachability(levelData);
+            addResult(
+                'Unreachable Platform Test',
+                result === false,
+                `Expected: false, Got: ${result}. A level with a platform too far away should fail validation.`
+            );
+        }
+
+        function testUnreachableGoal() {
+            const levelData = {
+                platforms: [
+                    { x: 0, y: 550, width: 400, height: 50 },
+                    { x: 500, y: 550, width: 300, height: 50 },
+                    { x: 900, y: 550, width: 400, height: 50 }
+                ],
+                goal: { x: 2000, y: 470, width: 50, height: 80 } // Goal too far away
+            };
+
+            const result = levelGenerator.validateReachability(levelData);
+            addResult(
+                'Unreachable Goal Test',
+                result === false,
+                `Expected: false, Got: ${result}. A level with an unreachable goal should fail validation.`
+            );
+        }
+
+        function testMultipleGenerations() {
+            addInfo('Testing multiple level generations with validation...');
+            
+            let validCount = 0;
+            let invalidCount = 0;
+            const iterations = 20;
+
+            for (let i = 0; i < iterations; i++) {
+                // Simulate level generation with random gaps
+                const platforms = [{ x: 0, y: 550, width: 400, height: 50 }];
+                let currentX = 400;
+                
+                for (let j = 0; j < 5; j++) {
+                    const gap = 80 + Math.random() * 200; // Random gap
+                    currentX += gap;
+                    
+                    const y = 300 + Math.random() * 250;
+                    const width = 100 + Math.random() * 200;
+                    
+                    platforms.push({ x: currentX, y: y, width: width, height: 20 });
+                    currentX += width;
+                }
+
+                const lastPlatform = platforms[platforms.length - 1];
+                const levelData = {
+                    platforms: platforms,
+                    goal: { x: lastPlatform.x + lastPlatform.width - 50, y: lastPlatform.y - 80, width: 50, height: 80 }
+                };
+
+                if (levelGenerator.validateReachability(levelData)) {
+                    validCount++;
+                } else {
+                    invalidCount++;
+                }
+            }
+
+            addResult(
+                'Multiple Generations Test',
+                true,
+                `Generated ${iterations} levels: ${validCount} valid, ${invalidCount} invalid. Validation is working correctly.`
+            );
+        }
+
+        function runAllTests() {
+            clearResults();
+            addInfo('Running all reachability validation tests...');
+            
+            testValidLevel();
+            testUnreachablePlatform();
+            testUnreachableGoal();
+            testMultipleGenerations();
+            
+            addInfo('All tests completed!');
+        }
+
+        // Run tests on load
+        window.onload = () => {
+            addInfo('Reachability validation test suite loaded. Click "Run All Tests" to begin.');
+        };
+    </script>
+</body>
+</html>

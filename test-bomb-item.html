@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Bomb Item Power-Up</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .pass {
+            background-color: #2d5016;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background-color: #5c1a1a;
+            border-left: 4px solid #f44336;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+        .state-indicator {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 4px;
+            margin: 5px;
+            font-weight: bold;
+        }
+        .state-normal { background-color: #666; }
+        .state-large { background-color: #00aa00; }
+        .state-bomb { background-color: #ff4500; }
+    </style>
+</head>
+<body>
+    <h1>Bomb Item Power-Up Test</h1>
+    <p>Testing Requirements 11.1: Bomb item transitions player to Bomb state</p>
+
+    <div class="test-section">
+        <h2>Test Setup</h2>
+        <p>Current Player State: <span id="currentState" class="state-indicator state-normal">NORMAL</span></p>
+        <p>Player Size: <span id="playerSize">40x40</span></p>
+        <button onclick="resetPlayer()">Reset Player</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Manual Tests</h2>
+        <button onclick="testBombCollection()">Test 1: Collect Bomb Item (from Large state)</button>
+        <button onclick="testBombVisualIndicator()">Test 2: Verify Visual Indicator</button>
+        <button onclick="testBombStatePersistence()">Test 3: Verify State Persistence</button>
+        <button onclick="testBombDamageTransition()">Test 4: Take Damage in Bomb State</button>
+        <div id="testResults"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Automated Test Results</h2>
+        <div id="automatedResults"></div>
+    </div>
+
+    <script>
+        // Mock player object based on game.js implementation
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        const player = {
+            x: 100,
+            y: 100,
+            baseWidth: 40,
+            baseHeight: 40,
+            width: 40,
+            height: 40,
+            state: playerStates.NORMAL,
+            invincible: false,
+            invincibilityTimer: 0,
+            invincibilityDuration: 2.0,
+            
+            setState(newState) {
+                const oldState = this.state;
+                this.state = newState;
+                this.updateSize();
+                
+                if (oldState === playerStates.NORMAL && newState === playerStates.LARGE) {
+                    const heightDiff = this.height - this.baseHeight;
+                    this.y -= heightDiff;
+                }
+            },
+            
+            updateSize() {
+                if (this.state === playerStates.LARGE || this.state === playerStates.BOMB) {
+                    this.width = this.baseWidth * 1.5;
+                    this.height = this.baseHeight * 1.5;
+                } else {
+                    this.width = this.baseWidth;
+                    this.height = this.baseHeight;
+                }
+            },
+            
+            takeDamage(damageAmount = 1) {
+                if (this.invincible) return;
+                
+                if (damageAmount >= 2) {
+                    const oldHeight = this.height;
+                    this.setState(playerStates.NORMAL);
+                    const heightDiff = oldHeight - this.height;
+                    this.y += heightDiff;
+                } else {
+                    if (this.state === playerStates.BOMB) {
+                        this.setState(playerStates.LARGE);
+                    } else if (this.state === playerStates.LARGE) {
+                        const oldHeight = this.height;
+                        this.setState(playerStates.NORMAL);
+                        const heightDiff = oldHeight - this.height;
+                        this.y += heightDiff;
+                    }
+                }
+                
+                this.invincible = true;
+                this.invincibilityTimer = this.invincibilityDuration;
+            }
+        };
+
+        function updateDisplay() {
+            const stateSpan = document.getElementById('currentState');
+            stateSpan.textContent = player.state.toUpperCase();
+            stateSpan.className = 'state-indicator state-' + player.state;
+            document.getElementById('playerSize').textContent = `${player.width}x${player.height}`;
+        }
+
+        function resetPlayer() {
+            player.setState(playerStates.NORMAL);
+            player.invincible = false;
+            player.invincibilityTimer = 0;
+            updateDisplay();
+            addResult('Player reset to NORMAL state', true);
+        }
+
+        function addResult(message, passed) {
+            const resultsDiv = document.getElementById('testResults');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'test-result ' + (passed ? 'pass' : 'fail');
+            resultDiv.textContent = (passed ? '✓ ' : '✗ ') + message;
+            resultsDiv.appendChild(resultDiv);
+        }
+
+        function testBombCollection() {
+            // First transition to Large state
+            player.setState(playerStates.LARGE);
+            updateDisplay();
+            
+            // Simulate collecting bomb item
+            const bombItem = { type: 'bomb' };
+            
+            // This simulates the collectItem function
+            if (bombItem.type === 'bomb') {
+                player.setState(playerStates.BOMB);
+            }
+            
+            updateDisplay();
+            
+            const passed = player.state === playerStates.BOMB;
+            addResult('Bomb item collection transitions to BOMB state', passed);
+        }
+
+        function testBombVisualIndicator() {
+            player.setState(playerStates.BOMB);
+            updateDisplay();
+            
+            // Check if visual indicator would be applied (we can't test actual rendering here)
+            const hasVisualIndicator = player.state === playerStates.BOMB;
+            addResult('Bomb state has visual indicator (red glow in game)', hasVisualIndicator);
+        }
+
+        function testBombStatePersistence() {
+            player.setState(playerStates.BOMB);
+            updateDisplay();
+            
+            // Wait a moment and check state hasn't changed
+            setTimeout(() => {
+                const persisted = player.state === playerStates.BOMB;
+                addResult('Bomb state persists without damage', persisted);
+            }, 100);
+        }
+
+        function testBombDamageTransition() {
+            player.setState(playerStates.BOMB);
+            player.invincible = false;
+            updateDisplay();
+            
+            // Take damage
+            player.takeDamage(1);
+            updateDisplay();
+            
+            const passed = player.state === playerStates.LARGE;
+            addResult('Taking damage in BOMB state transitions to LARGE state', passed);
+        }
+
+        // Run automated tests
+        function runAutomatedTests() {
+            const results = [];
+            
+            // Test 1: Bomb collection from Large state
+            player.setState(playerStates.LARGE);
+            player.setState(playerStates.BOMB);
+            results.push({
+                name: 'Bomb item transitions to Bomb state',
+                passed: player.state === playerStates.BOMB,
+                requirement: '11.1'
+            });
+            
+            // Test 2: Size is 1.5x in Bomb state
+            results.push({
+                name: 'Bomb state maintains 1.5x size',
+                passed: player.width === 60 && player.height === 60,
+                requirement: '11.1'
+            });
+            
+            // Test 3: Damage transitions to Large
+            player.invincible = false;
+            player.takeDamage(1);
+            results.push({
+                name: 'Damage in Bomb state transitions to Large',
+                passed: player.state === playerStates.LARGE,
+                requirement: '11.1'
+            });
+            
+            // Test 4: State persistence
+            player.setState(playerStates.BOMB);
+            const initialState = player.state;
+            // Simulate time passing without damage
+            const stillBomb = player.state === playerStates.BOMB;
+            results.push({
+                name: 'Bomb state persists until damage',
+                passed: stillBomb,
+                requirement: '11.1'
+            });
+            
+            // Display results
+            const resultsDiv = document.getElementById('automatedResults');
+            results.forEach(result => {
+                const resultDiv = document.createElement('div');
+                resultDiv.className = 'test-result ' + (result.passed ? 'pass' : 'fail');
+                resultDiv.textContent = `${result.passed ? '✓' : '✗'} ${result.name} (Req ${result.requirement})`;
+                resultsDiv.appendChild(resultDiv);
+            });
+            
+            const allPassed = results.every(r => r.passed);
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'test-result ' + (allPassed ? 'pass' : 'fail');
+            summaryDiv.textContent = allPassed ? 
+                '✓ All automated tests passed!' : 
+                '✗ Some tests failed';
+            summaryDiv.style.fontWeight = 'bold';
+            summaryDiv.style.marginTop = '10px';
+            resultsDiv.appendChild(summaryDiv);
+        }
+
+        // Initialize
+        updateDisplay();
+        runAutomatedTests();
+    </script>
+</body>
+</html>

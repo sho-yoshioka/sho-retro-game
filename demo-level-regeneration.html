@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Regeneration Demo</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d1b3d 100%);
+            color: #ffffff;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(121, 14, 203, 0.5);
+        }
+        .subtitle {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 30px;
+        }
+        .demo-section {
+            background: rgba(42, 42, 42, 0.8);
+            border-radius: 12px;
+            padding: 25px;
+            margin: 20px 0;
+            border: 1px solid rgba(121, 14, 203, 0.3);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            background: linear-gradient(135deg, #790ECB 0%, #9d4edd 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(121, 14, 203, 0.3);
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(121, 14, 203, 0.5);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #333 0%, #2a2a2a 100%);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid rgba(121, 14, 203, 0.2);
+        }
+        .stat-value {
+            font-size: 2.5em;
+            color: #790ECB;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(121, 14, 203, 0.5);
+        }
+        .stat-label {
+            color: #aaa;
+            margin-top: 8px;
+            font-size: 0.9em;
+        }
+        .log-container {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            border: 1px solid #333;
+        }
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid #2a2a2a;
+        }
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        .log-success {
+            color: #4CAF50;
+        }
+        .log-warning {
+            color: #ff9800;
+        }
+        .log-error {
+            color: #f44336;
+        }
+        .log-info {
+            color: #2196F3;
+        }
+        canvas {
+            border: 2px solid #790ECB;
+            border-radius: 8px;
+            background: #0a0a0a;
+            display: block;
+            margin: 20px auto;
+            box-shadow: 0 0 30px rgba(121, 14, 203, 0.3);
+        }
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .badge-success {
+            background: #4CAF50;
+            color: white;
+        }
+        .badge-warning {
+            background: #ff9800;
+            color: white;
+        }
+        .badge-info {
+            background: #2196F3;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Level Regeneration System Demo</h1>
+        <p class="subtitle">Testing retry loop, validation failure handling, and fallback mechanism</p>
+        
+        <div class="demo-section">
+            <h2>Controls</h2>
+            <div class="controls">
+                <button onclick="generateNormalLevel()">Generate Normal Level (Difficulty 1)</button>
+                <button onclick="generateHardLevel()">Generate Hard Level (Difficulty 10)</button>
+                <button onclick="generateMultipleLevels()">Generate 5 Levels</button>
+                <button onclick="clearLogs()">Clear Logs</button>
+            </div>
+        </div>
+
+        <div class="demo-section">
+            <h2>Statistics</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalGenerated">0</div>
+                    <div class="stat-label">Total Levels Generated</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="successfulGenerations">0</div>
+                    <div class="stat-label">Successful Generations</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="fallbackCount">0</div>
+                    <div class="stat-label">Fallback Used</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="avgAttempts">0</div>
+                    <div class="stat-label">Avg Attempts</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="demo-section">
+            <h2>Generation Log</h2>
+            <div class="log-container" id="logContainer"></div>
+        </div>
+
+        <div class="demo-section">
+            <h2>Level Visualization</h2>
+            <canvas id="levelCanvas" width="1200" height="400"></canvas>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+    <script>
+        // Statistics tracking
+        let stats = {
+            totalGenerated: 0,
+            successfulGenerations: 0,
+            fallbackCount: 0,
+            totalAttempts: 0
+        };
+
+        // Override console methods to capture logs
+        const originalLog = console.log;
+        const originalWarn = console.warn;
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addLogEntry('info', args.join(' '));
+        };
+        
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            addLogEntry('warning', args.join(' '));
+        };
+
+        function addLogEntry(type, message) {
+            const logContainer = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('logContainer').innerHTML = '';
+        }
+
+        function updateStats() {
+            document.getElementById('totalGenerated').textContent = stats.totalGenerated;
+            document.getElementById('successfulGenerations').textContent = stats.successfulGenerations;
+            document.getElementById('fallbackCount').textContent = stats.fallbackCount;
+            
+            const avgAttempts = stats.totalGenerated > 0 
+                ? (stats.totalAttempts / stats.totalGenerated).toFixed(1)
+                : 0;
+            document.getElementById('avgAttempts').textContent = avgAttempts;
+        }
+
+        function visualizeLevel(levelData) {
+            const canvas = document.getElementById('levelCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate scale to fit level
+            const maxX = Math.max(...levelData.platforms.map(p => p.x + p.width));
+            const scale = Math.min(canvas.width / maxX, 1);
+            
+            // Draw platforms
+            ctx.fillStyle = '#790ECB';
+            levelData.platforms.forEach(platform => {
+                ctx.fillRect(
+                    platform.x * scale,
+                    canvas.height - (600 - platform.y) * scale,
+                    platform.width * scale,
+                    platform.height * scale
+                );
+            });
+            
+            // Draw goal
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(
+                levelData.goal.x * scale,
+                canvas.height - (600 - levelData.goal.y) * scale,
+                levelData.goal.width * scale,
+                levelData.goal.height * scale
+            );
+            
+            // Draw item boxes
+            ctx.fillStyle = '#ff9800';
+            levelData.itemBoxes.forEach(box => {
+                ctx.fillRect(
+                    box.x * scale,
+                    canvas.height - (600 - box.y) * scale,
+                    box.width * scale,
+                    box.height * scale
+                );
+            });
+            
+            // Draw enemies
+            ctx.fillStyle = '#f44336';
+            levelData.enemies.forEach(enemy => {
+                ctx.fillRect(
+                    enemy.x * scale,
+                    canvas.height - (600 - enemy.y) * scale,
+                    enemy.width * scale,
+                    enemy.height * scale
+                );
+            });
+            
+            // Draw legend
+            ctx.font = '14px Arial';
+            ctx.fillStyle = '#790ECB';
+            ctx.fillRect(20, 20, 20, 20);
+            ctx.fillStyle = '#fff';
+            ctx.fillText('Platforms', 50, 35);
+            
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(20, 50, 20, 20);
+            ctx.fillStyle = '#fff';
+            ctx.fillText('Goal', 50, 65);
+            
+            ctx.fillStyle = '#ff9800';
+            ctx.fillRect(20, 80, 20, 20);
+            ctx.fillStyle = '#fff';
+            ctx.fillText('Item Boxes', 50, 95);
+            
+            ctx.fillStyle = '#f44336';
+            ctx.fillRect(20, 110, 20, 20);
+            ctx.fillStyle = '#fff';
+            ctx.fillText('Enemies', 50, 125);
+        }
+
+        function generateNormalLevel() {
+            addLogEntry('info', '--- Generating Normal Level (Difficulty 1) ---');
+            const startTime = performance.now();
+            
+            const level = levelGenerator.generateLevel(1);
+            
+            const endTime = performance.now();
+            const duration = (endTime - startTime).toFixed(2);
+            
+            stats.totalGenerated++;
+            if (level.isPredefined) {
+                stats.fallbackCount++;
+                addLogEntry('warning', `Used predefined fallback level`);
+            } else {
+                stats.successfulGenerations++;
+                addLogEntry('success', `Successfully generated level in ${duration}ms`);
+            }
+            
+            // Estimate attempts (would need to track in actual implementation)
+            stats.totalAttempts += level.attemptNumber || 1;
+            
+            updateStats();
+            visualizeLevel(level);
+            
+            addLogEntry('info', `Level has ${level.platforms.length} platforms, ${level.enemies.length} enemies, ${level.itemBoxes.length} item boxes`);
+        }
+
+        function generateHardLevel() {
+            addLogEntry('info', '--- Generating Hard Level (Difficulty 10) ---');
+            const startTime = performance.now();
+            
+            const level = levelGenerator.generateLevel(10);
+            
+            const endTime = performance.now();
+            const duration = (endTime - startTime).toFixed(2);
+            
+            stats.totalGenerated++;
+            if (level.isPredefined) {
+                stats.fallbackCount++;
+                addLogEntry('warning', `Used predefined fallback level`);
+            } else {
+                stats.successfulGenerations++;
+                addLogEntry('success', `Successfully generated level in ${duration}ms`);
+            }
+            
+            stats.totalAttempts += level.attemptNumber || 1;
+            
+            updateStats();
+            visualizeLevel(level);
+            
+            addLogEntry('info', `Level has ${level.platforms.length} platforms, ${level.enemies.length} enemies, ${level.itemBoxes.length} item boxes`);
+        }
+
+        function generateMultipleLevels() {
+            addLogEntry('info', '--- Generating 5 Levels with Increasing Difficulty ---');
+            
+            for (let i = 1; i <= 5; i++) {
+                setTimeout(() => {
+                    addLogEntry('info', `Generating level ${i} (Difficulty ${i})...`);
+                    const level = levelGenerator.generateLevel(i);
+                    
+                    stats.totalGenerated++;
+                    if (level.isPredefined) {
+                        stats.fallbackCount++;
+                    } else {
+                        stats.successfulGenerations++;
+                    }
+                    
+                    stats.totalAttempts += level.attemptNumber || 1;
+                    
+                    updateStats();
+                    
+                    if (i === 5) {
+                        visualizeLevel(level);
+                        addLogEntry('success', 'All 5 levels generated successfully!');
+                    }
+                }, i * 500);
+            }
+        }
+
+        // Initial log
+        addLogEntry('success', 'Level Regeneration System initialized');
+        addLogEntry('info', 'Ready to generate levels with retry and fallback mechanisms');
+    </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Optional: Exclude test and documentation files if you want a cleaner repo
+# Uncomment these if you only want the core game files
+# test-*.html
+# test-*.js
+# *_SUMMARY.md
+# *_VERIFICATION*.md
+# demo-*.html
+# run-*.html
+# run-*.js
+# verify-*.js

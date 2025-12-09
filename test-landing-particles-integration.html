@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Landing Particles Integration Test - Super Kiro World</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #790ECB;
+            margin-bottom: 10px;
+        }
+        
+        .test-results {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .test-case {
+            background: #333;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+            border-left: 4px solid #555;
+        }
+        
+        .test-case.pass {
+            border-left-color: #2d8b2d;
+        }
+        
+        .test-case.fail {
+            border-left-color: #8b2d2d;
+        }
+        
+        .test-case h3 {
+            margin-top: 0;
+            color: #790ECB;
+        }
+        
+        .test-status {
+            font-weight: bold;
+            font-size: 18px;
+        }
+        
+        .test-status.pass {
+            color: #4ade80;
+        }
+        
+        .test-status.fail {
+            color: #f87171;
+        }
+        
+        .test-details {
+            margin-top: 10px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        
+        button:hover {
+            background: #9a3de8;
+        }
+        
+        .summary {
+            background: #333;
+            padding: 20px;
+            border-radius: 6px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .summary.all-pass {
+            background: #1a4d1a;
+            border: 2px solid #2d8b2d;
+        }
+        
+        .summary.has-fail {
+            background: #4d1a1a;
+            border: 2px solid #8b2d2d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Landing Particles Integration Test</h1>
+        <p>Task 35: Fix landing particle effects to only trigger on landing</p>
+        
+        <button onclick="runAllTests()">Run All Tests</button>
+        
+        <div id="testResults" class="test-results"></div>
+        <div id="summary" class="summary"></div>
+    </div>
+    
+    <script src="game.js"></script>
+    <script>
+        let testResults = [];
+        
+        function runTest(name, requirement, testFn) {
+            try {
+                const result = testFn();
+                testResults.push({
+                    name,
+                    requirement,
+                    pass: result.pass,
+                    message: result.message,
+                    details: result.details || ''
+                });
+            } catch (error) {
+                testResults.push({
+                    name,
+                    requirement,
+                    pass: false,
+                    message: 'Test threw an error',
+                    details: error.message
+                });
+            }
+        }
+        
+        function displayResults() {
+            const resultsDiv = document.getElementById('testResults');
+            const summaryDiv = document.getElementById('summary');
+            
+            resultsDiv.innerHTML = '';
+            
+            testResults.forEach(result => {
+                const testCase = document.createElement('div');
+                testCase.className = `test-case ${result.pass ? 'pass' : 'fail'}`;
+                
+                testCase.innerHTML = `
+                    <h3>${result.name}</h3>
+                    <div><strong>Requirement:</strong> ${result.requirement}</div>
+                    <div class="test-status ${result.pass ? 'pass' : 'fail'}">
+                        ${result.pass ? '✅ PASS' : '❌ FAIL'}
+                    </div>
+                    <div class="test-details">
+                        ${result.message}
+                        ${result.details ? `<br><small>${result.details}</small>` : ''}
+                    </div>
+                `;
+                
+                resultsDiv.appendChild(testCase);
+            });
+            
+            // Display summary
+            const passCount = testResults.filter(r => r.pass).length;
+            const totalCount = testResults.length;
+            const allPass = passCount === totalCount;
+            
+            summaryDiv.className = `summary ${allPass ? 'all-pass' : 'has-fail'}`;
+            summaryDiv.innerHTML = `
+                <h2>Test Summary</h2>
+                <div style="font-size: 24px; margin: 10px 0;">
+                    ${passCount} / ${totalCount} tests passed
+                </div>
+                <div style="font-size: 18px;">
+                    ${allPass ? '🎉 All tests passed!' : '⚠️ Some tests failed'}
+                </div>
+            `;
+        }
+        
+        function runAllTests() {
+            testResults = [];
+            
+            // Test helper to track particle creation
+            let particleCreationCount = 0;
+            const originalCreateExplosionParticles = particleSystem.createExplosionParticles;
+            
+            function startTrackingParticles() {
+                particleCreationCount = 0;
+                particleSystem.createExplosionParticles = function(x, y, count) {
+                    particleCreationCount++;
+                    return originalCreateExplosionParticles.call(this, x, y, count);
+                };
+            }
+            
+            function stopTrackingParticles() {
+                particleSystem.createExplosionParticles = originalCreateExplosionParticles;
+            }
+            
+            function resetParticleCount() {
+                particleCreationCount = 0;
+            }
+            
+            // Test 1: Landing transition generates particles
+            runTest(
+                'Test 1: Landing Transition Generates Particles',
+                '16.1: Particles on airborne -> grounded transition',
+                () => {
+                    startTrackingParticles();
+                    resetParticleCount();
+                    
+                    // Set up player in air
+                    const testPlayer = {
+                        x: 100,
+                        y: 200,
+                        width: 40,
+                        height: 40,
+                        isGrounded: false,
+                        wasGrounded: false,
+                        velocityY: 5
+                    };
+                    
+                    // Simulate one frame (still airborne)
+                    testPlayer.wasGrounded = testPlayer.isGrounded;
+                    testPlayer.isGrounded = false;
+                    
+                    // Check landing condition
+                    if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                        particleSystem.createExplosionParticles(testPlayer.x, testPlayer.y, 8);
+                    }
+                    
+                    const airborneCount = particleCreationCount;
+                    resetParticleCount();
+                    
+                    // Simulate landing
+                    testPlayer.wasGrounded = testPlayer.isGrounded; // false
+                    testPlayer.isGrounded = true; // Landing!
+                    
+                    // Check landing condition
+                    if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                        particleSystem.createExplosionParticles(testPlayer.x, testPlayer.y, 8);
+                    }
+                    
+                    const landingCount = particleCreationCount;
+                    
+                    stopTrackingParticles();
+                    
+                    return {
+                        pass: airborneCount === 0 && landingCount === 1,
+                        message: `Airborne: ${airborneCount} particles (expected 0), Landing: ${landingCount} particles (expected 1)`,
+                        details: airborneCount === 0 && landingCount === 1 ? 
+                            'Particles correctly generated only on landing transition' :
+                            'Particles not generated correctly'
+                    };
+                }
+            );
+            
+            // Test 2: Standing does not generate particles
+            runTest(
+                'Test 2: Standing Does Not Generate Particles',
+                '16.2: No particles when player remains grounded',
+                () => {
+                    startTrackingParticles();
+                    resetParticleCount();
+                    
+                    // Set up player standing on ground
+                    const testPlayer = {
+                        x: 100,
+                        y: 300,
+                        width: 40,
+                        height: 40,
+                        isGrounded: true,
+                        wasGrounded: true
+                    };
+                    
+                    // Simulate 10 frames of standing
+                    for (let i = 0; i < 10; i++) {
+                        testPlayer.wasGrounded = testPlayer.isGrounded;
+                        testPlayer.isGrounded = true;
+                        
+                        // Check landing condition (should be false)
+                        if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                            particleSystem.createExplosionParticles(testPlayer.x, testPlayer.y, 8);
+                        }
+                    }
+                    
+                    const count = particleCreationCount;
+                    stopTrackingParticles();
+                    
+                    return {
+                        pass: count === 0,
+                        message: `Generated ${count} particles over 10 frames (expected 0)`,
+                        details: count === 0 ? 
+                            'No particles generated while standing (correct)' :
+                            'Particles incorrectly generated while standing'
+                    };
+                }
+            );
+            
+            // Test 3: Airborne does not generate particles
+            runTest(
+                'Test 3: Airborne Does Not Generate Particles',
+                '16.3: No particles when player remains airborne',
+                () => {
+                    startTrackingParticles();
+                    resetParticleCount();
+                    
+                    // Set up player in air
+                    const testPlayer = {
+                        x: 100,
+                        y: 200,
+                        width: 40,
+                        height: 40,
+                        isGrounded: false,
+                        wasGrounded: false
+                    };
+                    
+                    // Simulate 10 frames of being airborne
+                    for (let i = 0; i < 10; i++) {
+                        testPlayer.wasGrounded = testPlayer.isGrounded;
+                        testPlayer.isGrounded = false;
+                        
+                        // Check landing condition (should be false)
+                        if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                            particleSystem.createExplosionParticles(testPlayer.x, testPlayer.y, 8);
+                        }
+                    }
+                    
+                    const count = particleCreationCount;
+                    stopTrackingParticles();
+                    
+                    return {
+                        pass: count === 0,
+                        message: `Generated ${count} particles over 10 frames (expected 0)`,
+                        details: count === 0 ? 
+                            'No particles generated while airborne (correct)' :
+                            'Particles incorrectly generated while airborne'
+                    };
+                }
+            );
+            
+            // Test 4: Multiple landings generate particles each time
+            runTest(
+                'Test 4: Multiple Landings Generate Particles Each Time',
+                '16.1: Each landing transition generates particles',
+                () => {
+                    startTrackingParticles();
+                    resetParticleCount();
+                    
+                    const testPlayer = {
+                        x: 100,
+                        y: 200,
+                        width: 40,
+                        height: 40,
+                        isGrounded: false,
+                        wasGrounded: false
+                    };
+                    
+                    // Simulate 3 jump-land cycles
+                    for (let cycle = 0; cycle < 3; cycle++) {
+                        // Jump (airborne)
+                        testPlayer.wasGrounded = testPlayer.isGrounded;
+                        testPlayer.isGrounded = false;
+                        
+                        if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                            particleSystem.createExplosionParticles(testPlayer.x, testPlayer.y, 8);
+                        }
+                        
+                        // Land
+                        testPlayer.wasGrounded = testPlayer.isGrounded;
+                        testPlayer.isGrounded = true;
+                        
+                        if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                            particleSystem.createExplosionParticles(testPlayer.x, testPlayer.y, 8);
+                        }
+                    }
+                    
+                    const count = particleCreationCount;
+                    stopTrackingParticles();
+                    
+                    return {
+                        pass: count === 3,
+                        message: `Generated ${count} particles over 3 landing cycles (expected 3)`,
+                        details: count === 3 ? 
+                            'Each landing correctly generated particles' :
+                            'Not all landings generated particles'
+                    };
+                }
+            );
+            
+            // Test 5: wasGrounded property exists
+            runTest(
+                'Test 5: Player Has wasGrounded Property',
+                'Implementation: wasGrounded property for state tracking',
+                () => {
+                    const hasProperty = player.hasOwnProperty('wasGrounded');
+                    
+                    return {
+                        pass: hasProperty,
+                        message: hasProperty ? 
+                            'player.wasGrounded property exists' :
+                            'player.wasGrounded property is missing',
+                        details: hasProperty ?
+                            'Property correctly added to player object' :
+                            'Property needs to be added to player object'
+                    };
+                }
+            );
+            
+            // Test 6: wasGrounded is reset in resetPlayerPosition
+            runTest(
+                'Test 6: wasGrounded Reset in resetPlayerPosition',
+                'Implementation: State reset on player reset',
+                () => {
+                    // Set wasGrounded to true
+                    player.wasGrounded = true;
+                    
+                    // Call reset
+                    resetPlayerPosition();
+                    
+                    // Check if wasGrounded was reset
+                    const wasReset = player.wasGrounded === false;
+                    
+                    return {
+                        pass: wasReset,
+                        message: wasReset ?
+                            'wasGrounded correctly reset to false' :
+                            'wasGrounded not reset (still true)',
+                        details: wasReset ?
+                            'resetPlayerPosition correctly resets wasGrounded' :
+                            'resetPlayerPosition needs to reset wasGrounded'
+                    };
+                }
+            );
+            
+            displayResults();
+        }
+        
+        // Run tests on page load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>

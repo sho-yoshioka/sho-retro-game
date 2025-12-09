@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics-Based Reachability Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+            padding: 20px;
+            margin: 0;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .info-panel {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #790ECB;
+        }
+        .info-panel h2 {
+            margin-top: 0;
+            color: #790ECB;
+        }
+        .physics-values {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+        .value-box {
+            background: #0a0a0a;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #444;
+        }
+        .value-box .label {
+            color: #888;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+        .value-box .value {
+            color: #00ff00;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .formula {
+            background: #0a0a0a;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+            border-left: 3px solid #00aaff;
+        }
+        canvas {
+            border: 2px solid #790ECB;
+            display: block;
+            margin: 20px auto;
+            background: #0a0a0a;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #9a2ef5;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .legend-color {
+            width: 30px;
+            height: 20px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Physics-Based Reachability Validation Demo</h1>
+        
+        <div class="info-panel">
+            <h2>Player Physics Constants</h2>
+            <div class="physics-values">
+                <div class="value-box">
+                    <div class="label">Horizontal Speed</div>
+                    <div class="value" id="speed">5 px/frame</div>
+                </div>
+                <div class="value-box">
+                    <div class="label">Jump Power</div>
+                    <div class="value" id="jumpPower">12 px/frame</div>
+                </div>
+                <div class="value-box">
+                    <div class="label">Gravity</div>
+                    <div class="value" id="gravity">0.5 px/frame²</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <h2>Calculated Physics Values</h2>
+            <div class="physics-values">
+                <div class="value-box">
+                    <div class="label">Max Jump Distance</div>
+                    <div class="value" id="maxDistance">240 px</div>
+                    <div class="formula">
+                        timeToApex = jumpPower / gravity = 24<br>
+                        totalAirTime = 2 × timeToApex = 48<br>
+                        maxDistance = speed × totalAirTime = 240
+                    </div>
+                </div>
+                <div class="value-box">
+                    <div class="label">Max Jump Height</div>
+                    <div class="value" id="maxHeight">144 px</div>
+                    <div class="formula">
+                        Using: v² = u² + 2as<br>
+                        At apex: v = 0<br>
+                        height = jumpPower² / (2 × gravity) = 144
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #00ff00;"></div>
+                <span>Reachable Platform</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff0000;"></div>
+                <span>Unreachable Platform</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #790ECB;"></div>
+                <span>Starting Platform</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffff00;"></div>
+                <span>Goal</span>
+            </div>
+        </div>
+
+        <canvas id="canvas" width="1000" height="400"></canvas>
+
+        <div class="controls">
+            <button onclick="testValidLevel()">Valid Level</button>
+            <button onclick="testTooFar()">Too Far (Horizontal)</button>
+            <button onclick="testTooHigh()">Too High (Vertical)</button>
+            <button onclick="testComplex()">Complex Valid Level</button>
+        </div>
+
+        <div class="info-panel" id="status">
+            <h2>Status</h2>
+            <p id="statusText">Click a button to test different level configurations</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Player physics
+        const player = {
+            speed: 5,
+            jumpPower: 12,
+            gravity: 0.5,
+            baseWidth: 40,
+            baseHeight: 40
+        };
+
+        // Calculate physics values
+        function calculateMaxJumpDistance() {
+            const timeToApex = player.jumpPower / player.gravity;
+            const totalAirTime = 2 * timeToApex;
+            return player.speed * totalAirTime;
+        }
+
+        function calculateMaxJumpHeight() {
+            return (player.jumpPower * player.jumpPower) / (2 * player.gravity);
+        }
+
+        const maxJumpDistance = calculateMaxJumpDistance();
+        const maxJumpHeight = calculateMaxJumpHeight();
+
+        // Simple reachability check
+        function isPlatformReachable(from, to) {
+            const fromRight = from.x + from.width;
+            const toLeft = to.x;
+            const fromLeft = from.x;
+            const toRight = to.x + to.width;
+
+            let horizontalGap;
+            if (fromRight <= toLeft) {
+                horizontalGap = toLeft - fromRight;
+            } else if (toRight <= fromLeft) {
+                horizontalGap = fromLeft - toRight;
+            } else {
+                horizontalGap = 0;
+            }
+
+            const verticalDistance = to.y - from.y;
+
+            if (horizontalGap > maxJumpDistance) {
+                return false;
+            }
+
+            if (verticalDistance < 0) {
+                const heightDiff = Math.abs(verticalDistance);
+                if (heightDiff > maxJumpHeight) {
+                    return false;
+                }
+
+                const heightRatio = heightDiff / maxJumpHeight;
+                const effectiveMaxDistance = maxJumpDistance * (1 - heightRatio * 0.5);
+
+                if (horizontalGap > effectiveMaxDistance) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        function validateReachability(platforms, goal) {
+            if (platforms.length === 0) return false;
+
+            const reachable = new Array(platforms.length).fill(false);
+            reachable[0] = true;
+
+            const queue = [0];
+
+            while (queue.length > 0) {
+                const currentIndex = queue.shift();
+                const currentPlatform = platforms[currentIndex];
+
+                for (let i = 0; i < platforms.length; i++) {
+                    if (reachable[i]) continue;
+
+                    const targetPlatform = platforms[i];
+
+                    if (isPlatformReachable(currentPlatform, targetPlatform)) {
+                        reachable[i] = true;
+                        queue.push(i);
+                    }
+                }
+            }
+
+            return { reachable, allReachable: reachable.every(r => r) };
+        }
+
+        function drawLevel(platforms, goal) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Validate reachability
+            const result = validateReachability(platforms, goal);
+
+            // Draw platforms
+            platforms.forEach((platform, index) => {
+                if (index === 0) {
+                    ctx.fillStyle = '#790ECB'; // Starting platform
+                } else if (result.reachable[index]) {
+                    ctx.fillStyle = '#00ff00'; // Reachable
+                } else {
+                    ctx.fillStyle = '#ff0000'; // Unreachable
+                }
+
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+
+                // Draw platform number
+                ctx.fillStyle = '#fff';
+                ctx.font = '12px Arial';
+                ctx.fillText(`P${index}`, platform.x + 5, platform.y + 15);
+            });
+
+            // Draw goal
+            ctx.fillStyle = '#ffff00';
+            ctx.fillRect(goal.x, goal.y, goal.width, goal.height);
+            ctx.fillStyle = '#000';
+            ctx.font = '12px Arial';
+            ctx.fillText('GOAL', goal.x + 10, goal.y + 45);
+
+            // Update status
+            const statusText = document.getElementById('statusText');
+            if (result.allReachable) {
+                statusText.innerHTML = '<span style="color: #00ff00;">✅ Level is VALID - All platforms are reachable!</span>';
+            } else {
+                const unreachableCount = result.reachable.filter(r => !r).length;
+                statusText.innerHTML = `<span style="color: #ff0000;">❌ Level is INVALID - ${unreachableCount} platform(s) unreachable!</span>`;
+            }
+        }
+
+        function testValidLevel() {
+            const platforms = [
+                { x: 50, y: 350, width: 200, height: 30 },
+                { x: 300, y: 350, width: 150, height: 30 },
+                { x: 500, y: 350, width: 200, height: 30 }
+            ];
+            const goal = { x: 650, y: 270, width: 50, height: 80 };
+            drawLevel(platforms, goal);
+        }
+
+        function testTooFar() {
+            const platforms = [
+                { x: 50, y: 350, width: 200, height: 30 },
+                { x: 50 + 200 + maxJumpDistance + 50, y: 350, width: 150, height: 30 }
+            ];
+            const goal = { x: platforms[1].x + 100, y: 270, width: 50, height: 80 };
+            drawLevel(platforms, goal);
+        }
+
+        function testTooHigh() {
+            const platforms = [
+                { x: 50, y: 350, width: 200, height: 30 },
+                { x: 300, y: 350 - maxJumpHeight - 30, width: 150, height: 30 }
+            ];
+            const goal = { x: 350, y: platforms[1].y - 80, width: 50, height: 80 };
+            drawLevel(platforms, goal);
+        }
+
+        function testComplex() {
+            const platforms = [
+                { x: 50, y: 350, width: 200, height: 30 },
+                { x: 300, y: 280, width: 120, height: 20 },
+                { x: 470, y: 240, width: 120, height: 20 },
+                { x: 640, y: 300, width: 150, height: 20 },
+                { x: 840, y: 350, width: 120, height: 30 }
+            ];
+            const goal = { x: 880, y: 270, width: 50, height: 80 };
+            drawLevel(platforms, goal);
+        }
+
+        // Initial display
+        testValidLevel();
+    </script>
+</body>
+</html>

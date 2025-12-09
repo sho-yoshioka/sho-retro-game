@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Regeneration Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: #ffffff;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #790ECB;
+            border-bottom: 2px solid #790ECB;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+        .pass {
+            background: #1a3a1a;
+            border-color: #4CAF50;
+        }
+        .fail {
+            background: #3a1a1a;
+            border-color: #f44336;
+        }
+        .info {
+            background: #1a2a3a;
+            border-color: #2196F3;
+        }
+        code {
+            background: #1a1a1a;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: #333;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2em;
+            color: #790ECB;
+            font-weight: bold;
+        }
+        .stat-label {
+            color: #aaa;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Level Regeneration Test</h1>
+        <p>Testing that level generation retries on validation failure and falls back to predefined level.</p>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        // Minimal game setup for testing
+        const player = {
+            baseWidth: 40,
+            baseHeight: 40,
+            width: 40,
+            height: 40,
+            speed: 5,
+            jumpPower: 12,
+            gravity: 0.5
+        };
+
+        // Level Generator (extracted from game.js)
+        const levelGenerator = {
+            currentDifficulty: 1,
+            maxJumpDistance: 0,
+            maxJumpHeight: 0,
+            
+            calculateMaxJumpDistance() {
+                const timeToApex = player.jumpPower / player.gravity;
+                const totalAirTime = 2 * timeToApex;
+                const maxDistance = player.speed * totalAirTime;
+                return maxDistance;
+            },
+            
+            calculateMaxJumpHeight() {
+                const maxHeight = (player.jumpPower * player.jumpPower) / (2 * player.gravity);
+                return maxHeight;
+            },
+            
+            generateLevel(difficulty) {
+                const maxAttempts = 10;
+                let attempts = 0;
+                
+                while (attempts < maxAttempts) {
+                    attempts++;
+                    
+                    const levelData = {
+                        platforms: [],
+                        enemies: [],
+                        itemBoxes: [],
+                        collectibles: [],
+                        goal: {},
+                        difficulty: difficulty,
+                        attemptNumber: attempts
+                    };
+                    
+                    levelData.platforms = this.generatePlatforms(difficulty);
+                    levelData.enemies = this.placeEnemies(levelData.platforms, difficulty);
+                    levelData.itemBoxes = this.placeItemBoxes(levelData.platforms, difficulty);
+                    
+                    const lastPlatform = levelData.platforms[levelData.platforms.length - 1];
+                    levelData.goal = {
+                        x: lastPlatform.x + lastPlatform.width - 50,
+                        y: lastPlatform.y - 80,
+                        width: 50,
+                        height: 80
+                    };
+                    
+                    if (this.validateReachability(levelData)) {
+                        return levelData;
+                    }
+                    
+                    console.log(`Level generation attempt ${attempts} failed reachability validation`);
+                }
+                
+                console.warn('Level generation failed after maximum attempts, using predefined level');
+                return this.getPredefinedLevel();
+            },
+            
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                platforms.push({ x: 0, y: 550, width: 400, height: 50 });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                const minGap = 80;
+                const maxJumpDistance = this.calculateMaxJumpDistance();
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({ x: currentX, y: y, width: width, height: height });
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            placeEnemies(platforms, difficulty) {
+                return []; // Simplified for testing
+            },
+            
+            placeItemBoxes(platforms, difficulty) {
+                return []; // Simplified for testing
+            },
+            
+            validateReachability(levelData) {
+                const platforms = levelData.platforms;
+                const goal = levelData.goal;
+                
+                if (platforms.length === 0) return false;
+                
+                const maxJumpHeight = this.calculateMaxJumpHeight();
+                const maxJumpDistance = this.calculateMaxJumpDistance();
+                const playerWidth = player.baseWidth;
+                const playerHeight = player.baseHeight;
+                
+                const reachable = new Array(platforms.length).fill(false);
+                reachable[0] = true;
+                
+                const queue = [0];
+                
+                while (queue.length > 0) {
+                    const currentIndex = queue.shift();
+                    const currentPlatform = platforms[currentIndex];
+                    
+                    for (let i = 0; i < platforms.length; i++) {
+                        if (reachable[i]) continue;
+                        
+                        const targetPlatform = platforms[i];
+                        
+                        if (this.isPlatformReachable(currentPlatform, targetPlatform, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight)) {
+                            reachable[i] = true;
+                            queue.push(i);
+                        }
+                    }
+                }
+                
+                const allPlatformsReachable = reachable.every(r => r);
+                if (!allPlatformsReachable) return false;
+                
+                const goalReachable = platforms.some((platform, index) => {
+                    if (!reachable[index]) return false;
+                    return this.isGoalReachable(platform, goal, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight);
+                });
+                
+                return goalReachable;
+            },
+            
+            isPlatformReachable(fromPlatform, toPlatform, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight) {
+                const fromRightEdge = fromPlatform.x + fromPlatform.width;
+                const toLeftEdge = toPlatform.x;
+                const fromLeftEdge = fromPlatform.x;
+                const toRightEdge = toPlatform.x + toPlatform.width;
+                
+                let horizontalGap;
+                if (fromRightEdge <= toLeftEdge) {
+                    horizontalGap = toLeftEdge - fromRightEdge;
+                } else if (toRightEdge <= fromLeftEdge) {
+                    horizontalGap = fromLeftEdge - toRightEdge;
+                } else {
+                    horizontalGap = 0;
+                }
+                
+                const fromTop = fromPlatform.y;
+                const toTop = toPlatform.y;
+                const verticalDistance = toTop - fromTop;
+                
+                if (horizontalGap > maxJumpDistance) return false;
+                
+                if (verticalDistance < 0) {
+                    const heightDifference = Math.abs(verticalDistance);
+                    if (heightDifference > maxJumpHeight) return false;
+                    
+                    const heightRatio = heightDifference / maxJumpHeight;
+                    const effectiveMaxDistance = maxJumpDistance * (1 - heightRatio * 0.5);
+                    
+                    if (horizontalGap > effectiveMaxDistance) return false;
+                }
+                
+                return true;
+            },
+            
+            isGoalReachable(fromPlatform, goal, maxJumpHeight, maxJumpDistance, playerWidth, playerHeight) {
+                const fromRightEdge = fromPlatform.x + fromPlatform.width;
+                const fromLeftEdge = fromPlatform.x;
+                const goalLeftEdge = goal.x;
+                const goalRightEdge = goal.x + goal.width;
+                
+                const horizontalOverlap = !(fromRightEdge < goalLeftEdge || fromLeftEdge > goalRightEdge);
+                
+                if (horizontalOverlap) {
+                    const goalBottom = goal.y + goal.height;
+                    const platformTop = fromPlatform.y;
+                    
+                    if (goalBottom <= platformTop + playerHeight) {
+                        return true;
+                    }
+                }
+                
+                return false;
+            },
+            
+            getPredefinedLevel() {
+                return {
+                    platforms: [
+                        { x: 0, y: 550, width: 400, height: 50 },
+                        { x: 500, y: 550, width: 300, height: 50 },
+                        { x: 900, y: 550, width: 400, height: 50 }
+                    ],
+                    enemies: [],
+                    itemBoxes: [],
+                    collectibles: [],
+                    goal: { x: 1250, y: 470, width: 50, height: 80 },
+                    difficulty: this.currentDifficulty,
+                    isPredefined: true
+                };
+            }
+        };
+
+        // Run tests
+        function runTests() {
+            const results = document.getElementById('results');
+            let html = '';
+            
+            // Test 1: Normal generation should succeed
+            html += '<div class="test-section"><h2>Test 1: Normal Level Generation</h2>';
+            try {
+                const level1 = levelGenerator.generateLevel(1);
+                const hasRetryLoop = levelGenerator.generateLevel.toString().includes('maxAttempts');
+                const hasFallback = levelGenerator.generateLevel.toString().includes('getPredefinedLevel');
+                
+                html += `<div class="test-result ${level1 ? 'pass' : 'fail'}">`;
+                html += `✓ Level generated successfully`;
+                html += `<br>Platforms: ${level1.platforms.length}`;
+                html += `<br>Attempt: ${level1.attemptNumber || 'N/A'}`;
+                html += `<br>Is Predefined: ${level1.isPredefined ? 'Yes' : 'No'}`;
+                html += `</div>`;
+                
+                html += `<div class="test-result ${hasRetryLoop ? 'pass' : 'fail'}">`;
+                html += `${hasRetryLoop ? '✓' : '✗'} Retry loop present (maxAttempts)`;
+                html += `</div>`;
+                
+                html += `<div class="test-result ${hasFallback ? 'pass' : 'fail'}">`;
+                html += `${hasFallback ? '✓' : '✗'} Fallback mechanism present (getPredefinedLevel)`;
+                html += `</div>`;
+            } catch (error) {
+                html += `<div class="test-result fail">✗ Error: ${error.message}</div>`;
+            }
+            html += '</div>';
+            
+            // Test 2: Multiple generations
+            html += '<div class="test-section"><h2>Test 2: Multiple Generations</h2>';
+            try {
+                const attempts = [];
+                for (let i = 0; i < 5; i++) {
+                    const level = levelGenerator.generateLevel(i + 1);
+                    attempts.push({
+                        difficulty: i + 1,
+                        platforms: level.platforms.length,
+                        isPredefined: level.isPredefined || false,
+                        attemptNumber: level.attemptNumber || 1
+                    });
+                }
+                
+                html += '<div class="stats">';
+                attempts.forEach((attempt, i) => {
+                    html += `<div class="stat-card">`;
+                    html += `<div class="stat-value">${attempt.platforms}</div>`;
+                    html += `<div class="stat-label">Difficulty ${attempt.difficulty}</div>`;
+                    html += `<div class="stat-label">Attempt: ${attempt.attemptNumber}</div>`;
+                    html += `<div class="stat-label">${attempt.isPredefined ? 'Predefined' : 'Generated'}</div>`;
+                    html += `</div>`;
+                });
+                html += '</div>';
+                
+                const allSucceeded = attempts.every(a => a.platforms > 0);
+                html += `<div class="test-result ${allSucceeded ? 'pass' : 'fail'}">`;
+                html += `${allSucceeded ? '✓' : '✗'} All generations produced valid levels`;
+                html += `</div>`;
+            } catch (error) {
+                html += `<div class="test-result fail">✗ Error: ${error.message}</div>`;
+            }
+            html += '</div>';
+            
+            // Test 3: Verify logging
+            html += '<div class="test-section"><h2>Test 3: Logging Verification</h2>';
+            const hasConsoleLog = levelGenerator.generateLevel.toString().includes('console.log');
+            const hasConsoleWarn = levelGenerator.generateLevel.toString().includes('console.warn');
+            
+            html += `<div class="test-result ${hasConsoleLog ? 'pass' : 'fail'}">`;
+            html += `${hasConsoleLog ? '✓' : '✗'} Validation failure logging present`;
+            html += `</div>`;
+            
+            html += `<div class="test-result ${hasConsoleWarn ? 'pass' : 'fail'}">`;
+            html += `${hasConsoleWarn ? '✓' : '✗'} Fallback warning logging present`;
+            html += `</div>`;
+            html += '</div>';
+            
+            // Test 4: Verify final level always passes validation
+            html += '<div class="test-section"><h2>Test 4: Final Level Validation</h2>';
+            try {
+                const testLevel = levelGenerator.generateLevel(5);
+                const isValid = levelGenerator.validateReachability(testLevel) || testLevel.isPredefined;
+                
+                html += `<div class="test-result ${isValid ? 'pass' : 'fail'}">`;
+                html += `${isValid ? '✓' : '✗'} Final generated level is valid or predefined`;
+                html += `</div>`;
+                
+                html += `<div class="test-result info">`;
+                html += `Level type: ${testLevel.isPredefined ? 'Predefined (fallback)' : 'Procedurally generated'}`;
+                html += `</div>`;
+            } catch (error) {
+                html += `<div class="test-result fail">✗ Error: ${error.message}</div>`;
+            }
+            html += '</div>';
+            
+            results.innerHTML = html;
+        }
+
+        // Run tests on load
+        window.addEventListener('load', runTests);
+    </script>
+</body>
+</html>

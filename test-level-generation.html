@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Level Generation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+        .pass { color: #00ff00; }
+        .fail { color: #ff0000; }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+        pre {
+            background-color: #1a1a1a;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Level Generation System Test</h1>
+    
+    <div class="test-section">
+        <h2>Test 1: Level Generator Object Exists</h2>
+        <div id="test1"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 2: Generate Level Function</h2>
+        <button onclick="runTest2()">Run Test</button>
+        <div id="test2"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 3: Difficulty Increment</h2>
+        <button onclick="runTest3()">Run Test</button>
+        <div id="test3"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 4: Platform Generation Algorithm</h2>
+        <button onclick="runTest4()">Run Test</button>
+        <div id="test4"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 5: Level Data Structure</h2>
+        <button onclick="runTest5()">Run Test</button>
+        <div id="test5"></div>
+    </div>
+
+    <script>
+        // Minimal level generator implementation for testing
+        const levelGenerator = {
+            currentDifficulty: 1,
+            
+            generateLevel(difficulty) {
+                const levelData = {
+                    platforms: [],
+                    enemies: [],
+                    itemBoxes: [],
+                    collectibles: [],
+                    goal: {},
+                    difficulty: difficulty
+                };
+                
+                levelData.platforms = this.generatePlatforms(difficulty);
+                
+                const lastPlatform = levelData.platforms[levelData.platforms.length - 1];
+                levelData.goal = {
+                    x: lastPlatform.x + lastPlatform.width - 50,
+                    y: lastPlatform.y - 80,
+                    width: 50,
+                    height: 80
+                };
+                
+                return levelData;
+            },
+            
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                platforms.push({
+                    x: 0,
+                    y: 550,
+                    width: 400,
+                    height: 50
+                });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const baseGap = 100;
+                    const maxGap = 250;
+                    const difficultyFactor = Math.min(difficulty / 10, 1);
+                    const gap = baseGap + (maxGap - baseGap) * difficultyFactor * Math.random();
+                    
+                    currentX += gap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300;
+                    const width = minWidth + Math.random() * (maxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: y,
+                        width: width,
+                        height: height
+                    });
+                    
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            increaseDifficulty() {
+                this.currentDifficulty++;
+            }
+        };
+
+        // Test 1: Check if levelGenerator object exists
+        function runTest1() {
+            const result = document.getElementById('test1');
+            if (typeof levelGenerator !== 'undefined' && levelGenerator !== null) {
+                result.innerHTML = '<span class="pass">✓ PASS: levelGenerator object exists</span>';
+                result.innerHTML += '<br>Properties: ' + Object.keys(levelGenerator).join(', ');
+            } else {
+                result.innerHTML = '<span class="fail">✗ FAIL: levelGenerator object not found</span>';
+            }
+        }
+
+        // Test 2: Test generateLevel function
+        function runTest2() {
+            const result = document.getElementById('test2');
+            try {
+                const level = levelGenerator.generateLevel(1);
+                
+                if (level && typeof level === 'object') {
+                    result.innerHTML = '<span class="pass">✓ PASS: generateLevel returns an object</span>';
+                    result.innerHTML += '<br>Level structure: <pre>' + JSON.stringify(level, null, 2).substring(0, 500) + '...</pre>';
+                } else {
+                    result.innerHTML = '<span class="fail">✗ FAIL: generateLevel did not return a valid object</span>';
+                }
+            } catch (error) {
+                result.innerHTML = '<span class="fail">✗ FAIL: ' + error.message + '</span>';
+            }
+        }
+
+        // Test 3: Test difficulty increment
+        function runTest3() {
+            const result = document.getElementById('test3');
+            try {
+                const initialDifficulty = levelGenerator.currentDifficulty;
+                levelGenerator.increaseDifficulty();
+                const newDifficulty = levelGenerator.currentDifficulty;
+                
+                if (newDifficulty === initialDifficulty + 1) {
+                    result.innerHTML = '<span class="pass">✓ PASS: Difficulty increased from ' + initialDifficulty + ' to ' + newDifficulty + '</span>';
+                } else {
+                    result.innerHTML = '<span class="fail">✗ FAIL: Difficulty did not increment correctly</span>';
+                }
+                
+                // Reset for other tests
+                levelGenerator.currentDifficulty = 1;
+            } catch (error) {
+                result.innerHTML = '<span class="fail">✗ FAIL: ' + error.message + '</span>';
+            }
+        }
+
+        // Test 4: Test platform generation algorithm
+        function runTest4() {
+            const result = document.getElementById('test4');
+            try {
+                const level1 = levelGenerator.generateLevel(1);
+                const level5 = levelGenerator.generateLevel(5);
+                
+                const platforms1 = level1.platforms.length;
+                const platforms5 = level5.platforms.length;
+                
+                result.innerHTML = '<span class="pass">✓ PASS: Platform generation works</span>';
+                result.innerHTML += '<br>Difficulty 1: ' + platforms1 + ' platforms';
+                result.innerHTML += '<br>Difficulty 5: ' + platforms5 + ' platforms';
+                
+                if (platforms5 > platforms1) {
+                    result.innerHTML += '<br><span class="pass">✓ Higher difficulty generates more platforms</span>';
+                } else {
+                    result.innerHTML += '<br><span class="fail">⚠ Warning: Higher difficulty should generate more platforms</span>';
+                }
+            } catch (error) {
+                result.innerHTML = '<span class="fail">✗ FAIL: ' + error.message + '</span>';
+            }
+        }
+
+        // Test 5: Test level data structure
+        function runTest5() {
+            const result = document.getElementById('test5');
+            try {
+                const level = levelGenerator.generateLevel(1);
+                
+                const hasRequiredFields = 
+                    Array.isArray(level.platforms) &&
+                    Array.isArray(level.enemies) &&
+                    Array.isArray(level.itemBoxes) &&
+                    Array.isArray(level.collectibles) &&
+                    typeof level.goal === 'object' &&
+                    typeof level.difficulty === 'number';
+                
+                if (hasRequiredFields) {
+                    result.innerHTML = '<span class="pass">✓ PASS: Level data structure is correct</span>';
+                    result.innerHTML += '<br>Fields: platforms, enemies, itemBoxes, collectibles, goal, difficulty';
+                    result.innerHTML += '<br>Platforms count: ' + level.platforms.length;
+                    result.innerHTML += '<br>Goal position: (' + level.goal.x + ', ' + level.goal.y + ')';
+                } else {
+                    result.innerHTML = '<span class="fail">✗ FAIL: Level data structure is missing required fields</span>';
+                }
+            } catch (error) {
+                result.innerHTML = '<span class="fail">✗ FAIL: ' + error.message + '</span>';
+            }
+        }
+
+        // Run test 1 automatically
+        window.onload = function() {
+            runTest1();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Property Test: Particle Cleanup on Expiration</title>
+    <script src="https://cdn.jsdelivr.net/npm/fast-check@3.15.0/lib/bundle.js"></script>
+    <style>
+        body {
+            background: #0a0a0a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 { color: #790ECB; }
+        h2 { color: #9a3de0; margin-top: 30px; }
+        .test-section {
+            background: #1a1a1a;
+            border: 2px solid #790ECB;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid;
+        }
+        .pass {
+            background: #004400;
+            border-left-color: #00ff00;
+        }
+        .fail {
+            background: #440000;
+            border-left-color: #ff0000;
+        }
+        .info {
+            background: #2a2a2a;
+            border-left-color: #790ECB;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        .property-info {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        .counterexample {
+            background: #3a1a1a;
+            padding: 10px;
+            border-radius: 3px;
+            margin-top: 10px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .stat-box {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #790ECB;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #999;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Property-Based Test: Particle Cleanup on Expiration</h1>
+    
+    <div class="property-info">
+        <h3>Property 5: Particle cleanup on expiration</h3>
+        <p><strong>Feature:</strong> super-kiro-world-platformer</p>
+        <p><strong>Validates:</strong> Requirements 2.3, 3.4, 4.4</p>
+        <p><strong>Property Statement:</strong> <em>For any</em> particle (trail, explosion, sparkle, or confetti) where lifetime exceeds maxLifetime, it should be removed from the rendering queue.</p>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Configuration</h2>
+        <p>Iterations: <strong>100</strong> (minimum required by design document)</p>
+        <p>Particle Types: trail, explosion, sparkle, confetti</p>
+        <p>Test Strategy: Generate random particles with varying lifetimes and maxLifetimes, update them, and verify expired particles are removed</p>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runPropertyTest()">Run Property Test (100 iterations)</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="testResults"></div>
+    </div>
+
+    <script>
+        // **Feature: super-kiro-world-platformer, Property 5: Particle cleanup on expiration**
+        // **Validates: Requirements 2.3, 3.4, 4.4**
+
+        const resultsDiv = document.getElementById('testResults');
+
+        function clearResults() {
+            resultsDiv.innerHTML = '';
+        }
+
+        function addResult(message, passed, details = '') {
+            const div = document.createElement('div');
+            div.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            div.innerHTML = `
+                <strong>${passed ? '✓' : '✗'} ${message}</strong>
+                ${details ? `<div class="counterexample">${details}</div>` : ''}
+            `;
+            resultsDiv.appendChild(div);
+        }
+
+        function addInfo(message) {
+            const div = document.createElement('div');
+            div.className = 'test-result info';
+            div.innerHTML = `<strong>ℹ ${message}</strong>`;
+            resultsDiv.appendChild(div);
+        }
+
+        // Particle system implementation (simplified for testing)
+        class ParticleSystem {
+            constructor() {
+                this.particles = [];
+            }
+
+            createParticle(config) {
+                const particle = {
+                    x: config.x || 0,
+                    y: config.y || 0,
+                    velocityX: config.velocityX || 0,
+                    velocityY: config.velocityY || 0,
+                    lifetime: config.lifetime || 0,
+                    maxLifetime: config.maxLifetime || 1.0,
+                    color: config.color || '#790ECB',
+                    size: config.size || 3,
+                    opacity: config.opacity || 1,
+                    rotation: config.rotation || 0,
+                    rotationSpeed: config.rotationSpeed || 0,
+                    type: config.type || 'default'
+                };
+                this.particles.push(particle);
+                return particle;
+            }
+
+            updateParticles(deltaTime) {
+                // Update each particle
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const particle = this.particles[i];
+                    
+                    // Update lifetime
+                    particle.lifetime += deltaTime;
+                    
+                    // Remove expired particles
+                    if (particle.lifetime >= particle.maxLifetime) {
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+                    
+                    // Apply gravity to explosion and confetti particles
+                    if ((particle.type === 'explosion' || particle.type === 'confetti') && particle.gravity) {
+                        particle.velocityY += particle.gravity * deltaTime;
+                    }
+                    
+                    // Update position
+                    particle.x += particle.velocityX * deltaTime;
+                    particle.y += particle.velocityY * deltaTime;
+                    
+                    // Update rotation (for confetti)
+                    particle.rotation += particle.rotationSpeed * deltaTime;
+                    
+                    // Update opacity based on lifetime (fade out)
+                    const lifetimeRatio = particle.lifetime / particle.maxLifetime;
+                    
+                    // Trail particles fade out smoothly
+                    if (particle.type === 'trail') {
+                        particle.opacity = 0.8 * (1 - lifetimeRatio);
+                    } else if (particle.type === 'sparkle') {
+                        // Sparkle particles twinkle with varying opacity and size
+                        particle.twinklePhase = (particle.twinklePhase || 0) + deltaTime * 8;
+                        const twinkle = (Math.sin(particle.twinklePhase) + 1) / 2;
+                        
+                        particle.opacity = 0.7 + twinkle * 0.3;
+                        particle.size = (particle.baseSize || particle.size) * (0.7 + twinkle * 0.6);
+                        
+                        if (lifetimeRatio > 0.7) {
+                            particle.opacity *= (1 - (lifetimeRatio - 0.7) / 0.3);
+                        }
+                    } else if (particle.type === 'confetti') {
+                        particle.opacity = 1;
+                    } else {
+                        particle.opacity = 1 - lifetimeRatio;
+                    }
+                }
+            }
+
+            getParticleCount() {
+                return this.particles.length;
+            }
+
+            clear() {
+                this.particles = [];
+            }
+        }
+
+        // Property-based test using fast-check
+        function runPropertyTest() {
+            clearResults();
+            addInfo('Starting property-based test with 100 iterations...');
+
+            const particleTypes = ['trail', 'explosion', 'sparkle', 'confetti'];
+            
+            // Arbitrary for generating random particles
+            const particleArbitrary = fc.record({
+                x: fc.double({ min: 0, max: 1000 }),
+                y: fc.double({ min: 0, max: 1000 }),
+                velocityX: fc.double({ min: -100, max: 100 }),
+                velocityY: fc.double({ min: -100, max: 100 }),
+                lifetime: fc.double({ min: 0, max: 5 }),
+                maxLifetime: fc.double({ min: 0.1, max: 5 }),
+                type: fc.constantFrom(...particleTypes),
+                size: fc.double({ min: 1, max: 10 }),
+                opacity: fc.double({ min: 0, max: 1 })
+            });
+
+            // Arbitrary for generating an array of particles
+            const particlesArrayArbitrary = fc.array(particleArbitrary, { minLength: 1, maxLength: 50 });
+
+            // Arbitrary for delta time (time step for update)
+            const deltaTimeArbitrary = fc.double({ min: 0.001, max: 0.5 });
+
+            try {
+                const result = fc.assert(
+                    fc.property(
+                        particlesArrayArbitrary,
+                        deltaTimeArbitrary,
+                        (particleConfigs, deltaTime) => {
+                            // Create a fresh particle system
+                            const system = new ParticleSystem();
+                            
+                            // Create particles from configs
+                            const initialParticles = [];
+                            for (const config of particleConfigs) {
+                                const particle = system.createParticle(config);
+                                initialParticles.push({
+                                    lifetime: particle.lifetime,
+                                    maxLifetime: particle.maxLifetime,
+                                    type: particle.type
+                                });
+                            }
+                            
+                            const initialCount = system.getParticleCount();
+                            
+                            // Update particles
+                            system.updateParticles(deltaTime);
+                            
+                            const finalCount = system.getParticleCount();
+                            
+                            // Count how many particles should have been removed
+                            let expectedRemovals = 0;
+                            for (const p of initialParticles) {
+                                const newLifetime = p.lifetime + deltaTime;
+                                if (newLifetime >= p.maxLifetime) {
+                                    expectedRemovals++;
+                                }
+                            }
+                            
+                            const expectedFinalCount = initialCount - expectedRemovals;
+                            
+                            // Verify that expired particles were removed
+                            if (finalCount !== expectedFinalCount) {
+                                return false;
+                            }
+                            
+                            // Verify that no remaining particles have exceeded their maxLifetime
+                            for (const particle of system.particles) {
+                                if (particle.lifetime >= particle.maxLifetime) {
+                                    return false;
+                                }
+                            }
+                            
+                            return true;
+                        }
+                    ),
+                    { numRuns: 100 } // Run 100 iterations as specified in design document
+                );
+
+                // Test passed
+                addResult('Property Test PASSED', true, 
+                    'All 100 iterations passed. Expired particles are correctly removed from the rendering queue.');
+                
+                // Add statistics
+                const statsDiv = document.createElement('div');
+                statsDiv.className = 'stats';
+                statsDiv.innerHTML = `
+                    <div class="stat-box">
+                        <div class="stat-value">100</div>
+                        <div class="stat-label">Iterations Run</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value">✓</div>
+                        <div class="stat-label">All Passed</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value">4</div>
+                        <div class="stat-label">Particle Types Tested</div>
+                    </div>
+                `;
+                resultsDiv.appendChild(statsDiv);
+
+            } catch (error) {
+                // Test failed - extract counterexample
+                let counterexampleDetails = '';
+                
+                if (error.counterexample) {
+                    const [particleConfigs, deltaTime] = error.counterexample;
+                    counterexampleDetails = `
+                        <strong>Counterexample found:</strong><br>
+                        Number of particles: ${particleConfigs.length}<br>
+                        Delta time: ${deltaTime.toFixed(4)}s<br>
+                        <br>
+                        Sample particles:<br>
+                        ${particleConfigs.slice(0, 3).map((p, i) => 
+                            `Particle ${i + 1}: type=${p.type}, lifetime=${p.lifetime.toFixed(3)}s, maxLifetime=${p.maxLifetime.toFixed(3)}s`
+                        ).join('<br>')}
+                        ${particleConfigs.length > 3 ? `<br>... and ${particleConfigs.length - 3} more` : ''}
+                    `;
+                }
+                
+                addResult('Property Test FAILED', false, counterexampleDetails || error.message);
+                
+                // Add failure statistics
+                const statsDiv = document.createElement('div');
+                statsDiv.className = 'stats';
+                statsDiv.innerHTML = `
+                    <div class="stat-box">
+                        <div class="stat-value" style="color: #ff0000;">${error.numRuns || '?'}</div>
+                        <div class="stat-label">Iterations Before Failure</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" style="color: #ff0000;">✗</div>
+                        <div class="stat-label">Test Failed</div>
+                    </div>
+                `;
+                resultsDiv.appendChild(statsDiv);
+            }
+        }
+
+        // Auto-run test on load
+        window.addEventListener('load', () => {
+            setTimeout(runPropertyTest, 500);
+        });
+    </script>
+</body>
+</html>

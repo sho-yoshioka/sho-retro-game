@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghost Item Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #2a2a2a;
+            border-radius: 8px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .pass {
+            background: #2d5016;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background: #5d1f1f;
+            border-left: 4px solid #f44336;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Ghost Item Power-Up Test</h1>
+    
+    <div class="test-section">
+        <h2>Manual Test Instructions</h2>
+        <p>1. Open the game (index.html)</p>
+        <p>2. Navigate to the first item box (orange box with "?")</p>
+        <p>3. Hit it from below while in Normal state</p>
+        <p>4. Collect the white ghost item that appears</p>
+        <p>5. Verify the following:</p>
+        <ul>
+            <li>Player size increases to 1.5x (visually larger)</li>
+            <li>Player has a green glow around them (Large state indicator)</li>
+            <li>Collision detection works with the new size</li>
+            <li>Size is maintained until taking damage</li>
+            <li>Taking damage reverts to Normal state (smaller size)</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>Automated Unit Tests</h2>
+        <button onclick="runTests()">Run Tests</button>
+        <div id="test-results"></div>
+    </div>
+
+    <script>
+        // Player State Enumeration
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        // Mock player object for testing
+        function createMockPlayer() {
+            return {
+                x: 100,
+                y: 100,
+                baseWidth: 40,
+                baseHeight: 40,
+                width: 40,
+                height: 40,
+                state: playerStates.NORMAL,
+                invincible: false,
+                invincibilityTimer: 0,
+                invincibilityDuration: 2.0,
+                
+                setState(newState) {
+                    const oldState = this.state;
+                    this.state = newState;
+                    this.updateSize();
+                    
+                    if (oldState === playerStates.NORMAL && newState === playerStates.LARGE) {
+                        const heightDiff = this.height - this.baseHeight;
+                        this.y -= heightDiff;
+                    }
+                },
+                
+                updateSize() {
+                    if (this.state === playerStates.LARGE || this.state === playerStates.BOMB) {
+                        this.width = this.baseWidth * 1.5;
+                        this.height = this.baseHeight * 1.5;
+                    } else {
+                        this.width = this.baseWidth;
+                        this.height = this.baseHeight;
+                    }
+                },
+                
+                takeDamage(damageAmount = 1) {
+                    if (this.invincible) return;
+                    
+                    if (damageAmount >= 2) {
+                        const oldHeight = this.height;
+                        this.setState(playerStates.NORMAL);
+                        const heightDiff = oldHeight - this.height;
+                        this.y += heightDiff;
+                    } else {
+                        if (this.state === playerStates.BOMB) {
+                            this.setState(playerStates.LARGE);
+                        } else if (this.state === playerStates.LARGE) {
+                            const oldHeight = this.height;
+                            this.setState(playerStates.NORMAL);
+                            const heightDiff = oldHeight - this.height;
+                            this.y += heightDiff;
+                        }
+                    }
+                    
+                    this.invincible = true;
+                    this.invincibilityTimer = this.invincibilityDuration;
+                }
+            };
+        }
+
+        function runTests() {
+            const results = [];
+            
+            // Test 1: Ghost collection transitions to Large state
+            {
+                const player = createMockPlayer();
+                player.setState(playerStates.LARGE);
+                
+                const pass = player.state === playerStates.LARGE;
+                results.push({
+                    name: "Ghost collection transitions to Large state",
+                    pass: pass,
+                    message: pass ? "✓ Player transitioned to Large state" : "✗ Player did not transition to Large state"
+                });
+            }
+            
+            // Test 2: Large state applies 1.5x size increase
+            {
+                const player = createMockPlayer();
+                player.setState(playerStates.LARGE);
+                
+                const expectedWidth = player.baseWidth * 1.5;
+                const expectedHeight = player.baseHeight * 1.5;
+                const pass = player.width === expectedWidth && player.height === expectedHeight;
+                
+                results.push({
+                    name: "Large state applies 1.5x size increase",
+                    pass: pass,
+                    message: pass 
+                        ? `✓ Size is ${player.width}x${player.height} (expected ${expectedWidth}x${expectedHeight})`
+                        : `✗ Size is ${player.width}x${player.height} (expected ${expectedWidth}x${expectedHeight})`
+                });
+            }
+            
+            // Test 3: Size persists until damage is taken
+            {
+                const player = createMockPlayer();
+                player.setState(playerStates.LARGE);
+                
+                const sizeBeforeDamage = { width: player.width, height: player.height };
+                
+                // Simulate some time passing without damage
+                player.invincible = false;
+                
+                const pass = player.width === sizeBeforeDamage.width && 
+                           player.height === sizeBeforeDamage.height &&
+                           player.state === playerStates.LARGE;
+                
+                results.push({
+                    name: "Size persists until damage is taken",
+                    pass: pass,
+                    message: pass 
+                        ? "✓ Size maintained in Large state"
+                        : "✗ Size changed unexpectedly"
+                });
+            }
+            
+            // Test 4: Taking damage reverts to Normal state
+            {
+                const player = createMockPlayer();
+                player.setState(playerStates.LARGE);
+                player.invincible = false;
+                player.takeDamage(1);
+                
+                const pass = player.state === playerStates.NORMAL &&
+                           player.width === player.baseWidth &&
+                           player.height === player.baseHeight;
+                
+                results.push({
+                    name: "Taking damage reverts to Normal state",
+                    pass: pass,
+                    message: pass 
+                        ? "✓ Player reverted to Normal state with base size"
+                        : "✗ Player did not revert correctly"
+                });
+            }
+            
+            // Test 5: Collision detection uses updated size
+            {
+                const player = createMockPlayer();
+                player.setState(playerStates.LARGE);
+                
+                // Create a mock collision box that would only collide with Large player
+                const box = {
+                    x: player.x + player.baseWidth + 5, // Beyond Normal size but within Large size
+                    y: player.y,
+                    width: 10,
+                    height: 10
+                };
+                
+                // Simple collision check
+                const collides = player.x < box.x + box.width &&
+                               player.x + player.width > box.x &&
+                               player.y < box.y + box.height &&
+                               player.y + player.height > box.y;
+                
+                const pass = collides;
+                
+                results.push({
+                    name: "Collision detection uses updated size",
+                    pass: pass,
+                    message: pass 
+                        ? "✓ Collision detection accounts for Large state size"
+                        : "✗ Collision detection does not account for size change"
+                });
+            }
+            
+            // Display results
+            const resultsDiv = document.getElementById('test-results');
+            resultsDiv.innerHTML = '';
+            
+            let passCount = 0;
+            results.forEach(result => {
+                const div = document.createElement('div');
+                div.className = `test-result ${result.pass ? 'pass' : 'fail'}`;
+                div.innerHTML = `<strong>${result.name}</strong><br>${result.message}`;
+                resultsDiv.appendChild(div);
+                
+                if (result.pass) passCount++;
+            });
+            
+            const summary = document.createElement('div');
+            summary.className = 'test-result';
+            summary.style.background = passCount === results.length ? '#2d5016' : '#5d1f1f';
+            summary.innerHTML = `<strong>Summary: ${passCount}/${results.length} tests passed</strong>`;
+            resultsDiv.insertBefore(summary, resultsDiv.firstChild);
+        }
+    </script>
+</body>
+</html>

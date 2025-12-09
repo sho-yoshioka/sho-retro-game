@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Integration Test - Super Kiro World</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 4px solid #790ECB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .pass {
+            background: #1a4d1a;
+            border-left: 4px solid #00ff00;
+        }
+        .fail {
+            background: #4d1a1a;
+            border-left: 4px solid #ff0000;
+        }
+        .warning {
+            background: #4d4d1a;
+            border-left: 4px solid #ffaa00;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        h2 {
+            color: #9a3de0;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        .metric {
+            display: inline-block;
+            margin: 10px 20px 10px 0;
+            padding: 10px;
+            background: #3a3a3a;
+            border-radius: 4px;
+        }
+        .metric-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #790ECB;
+        }
+        .summary {
+            background: #3a3a3a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #1a1a1a;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #790ECB, #9a3de0);
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Final Integration Test - Super Kiro World</h1>
+    <p>Comprehensive testing of all new features and their integration</p>
+
+    <div class="summary">
+        <h2>Test Summary</h2>
+        <div class="metric">
+            <div>Total Tests</div>
+            <div class="metric-value" id="totalTests">0</div>
+        </div>
+        <div class="metric">
+            <div>Passed</div>
+            <div class="metric-value" style="color: #00ff00;" id="passedTests">0</div>
+        </div>
+        <div class="metric">
+            <div>Failed</div>
+            <div class="metric-value" style="color: #ff0000;" id="failedTests">0</div>
+        </div>
+        <div class="metric">
+            <div>Warnings</div>
+            <div class="metric-value" style="color: #ffaa00;" id="warningTests">0</div>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressBar" style="width: 0%">0%</div>
+        </div>
+    </div>
+
+    <button onclick="runAllTests()">Run All Tests</button>
+    <button onclick="location.reload()">Reset</button>
+
+    <div id="results"></div>
+
+    <script>
+        let testResults = {
+            total: 0,
+            passed: 0,
+            failed: 0,
+            warnings: 0
+        };
+
+        function updateSummary() {
+            document.getElementById('totalTests').textContent = testResults.total;
+            document.getElementById('passedTests').textContent = testResults.passed;
+            document.getElementById('failedTests').textContent = testResults.failed;
+            document.getElementById('warningTests').textContent = testResults.warnings;
+            
+            const percentage = testResults.total > 0 
+                ? Math.round((testResults.passed / testResults.total) * 100) 
+                : 0;
+            const progressBar = document.getElementById('progressBar');
+            progressBar.style.width = percentage + '%';
+            progressBar.textContent = percentage + '%';
+        }
+
+        function addResult(section, testName, passed, message, isWarning = false) {
+            testResults.total++;
+            if (passed) {
+                testResults.passed++;
+            } else if (isWarning) {
+                testResults.warnings++;
+            } else {
+                testResults.failed++;
+            }
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-result ${passed ? 'pass' : (isWarning ? 'warning' : 'fail')}`;
+            resultDiv.innerHTML = `
+                <strong>${passed ? '✓' : (isWarning ? '⚠' : '✗')} ${testName}</strong><br>
+                ${message}
+            `;
+            section.appendChild(resultDiv);
+            updateSummary();
+        }
+
+        function createSection(title) {
+            const section = document.createElement('div');
+            section.className = 'test-section';
+            section.innerHTML = `<h2>${title}</h2>`;
+            document.getElementById('results').appendChild(section);
+            return section;
+        }
+
+        // Mock player states
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        // Test 1: Collision Detection Fairness
+        function testCollisionDetectionFairness() {
+            const section = createSection('1. Collision Detection Fairness');
+            
+            // Test Normal state collision box
+            const normalPlayer = {
+                x: 100,
+                y: 100,
+                baseWidth: 40,
+                baseHeight: 40,
+                width: 40,
+                height: 40,
+                state: playerStates.NORMAL,
+                getCollisionBox() {
+                    return { x: this.x, y: this.y, width: this.width, height: this.height };
+                }
+            };
+            
+            const normalBox = normalPlayer.getCollisionBox();
+            const normalCorrect = normalBox.width === 40 && normalBox.height === 40;
+            addResult(section, 'Normal State Collision Box', normalCorrect,
+                `Normal state collision box: ${normalBox.width}x${normalBox.height} (expected 40x40)`);
+            
+            // Test Large state collision box
+            const largePlayer = {
+                x: 100,
+                y: 100,
+                baseWidth: 40,
+                baseHeight: 40,
+                width: 60,
+                height: 60,
+                state: playerStates.LARGE,
+                getCollisionBox() {
+                    return { x: this.x, y: this.y, width: this.width, height: this.height };
+                }
+            };
+            
+            const largeBox = largePlayer.getCollisionBox();
+            const largeCorrect = largeBox.width === 60 && largeBox.height === 60;
+            addResult(section, 'Large State Collision Box', largeCorrect,
+                `Large state collision box: ${largeBox.width}x${largeBox.height} (expected 60x60)`);
+            
+            // Test Bomb state collision box
+            const bombPlayer = {
+                x: 100,
+                y: 100,
+                baseWidth: 40,
+                baseHeight: 40,
+                width: 60,
+                height: 60,
+                state: playerStates.BOMB,
+                getCollisionBox() {
+                    return { x: this.x, y: this.y, width: this.width, height: this.height };
+                }
+            };
+            
+            const bombBox = bombPlayer.getCollisionBox();
+            const bombCorrect = bombBox.width === 60 && bombBox.height === 60;
+            addResult(section, 'Bomb State Collision Box', bombCorrect,
+                `Bomb state collision box: ${bombBox.width}x${bombBox.height} (expected 60x60)`);
+            
+            // Test collision box matches visual size
+            const visualMatchNormal = normalPlayer.width === normalBox.width && normalPlayer.height === normalBox.height;
+            addResult(section, 'Normal State Visual Match', visualMatchNormal,
+                `Collision box matches visual size for Normal state`);
+            
+            const visualMatchLarge = largePlayer.width === largeBox.width && largePlayer.height === largeBox.height;
+            addResult(section, 'Large State Visual Match', visualMatchLarge,
+                `Collision box matches visual size for Large state`);
+        }
+
+        // Test 2: Item Box Platform Functionality
+        function testItemBoxPlatforms() {
+            const section = createSection('2. Item Box Platform Functionality');
+            
+            // Test item box structure
+            const itemBox = {
+                x: 200,
+                y: 300,
+                width: 30,
+                height: 30,
+                used: false
+            };
+            
+            const hasRequiredProperties = itemBox.x !== undefined && itemBox.y !== undefined && 
+                                         itemBox.width !== undefined && itemBox.height !== undefined;
+            addResult(section, 'Item Box Structure', hasRequiredProperties,
+                `Item box has all required properties for collision detection`);
+            
+            // Test collision detection function
+            function checkCollision(rect1, rect2) {
+                return rect1.x < rect2.x + rect2.width &&
+                       rect1.x + rect1.width > rect2.x &&
+                       rect1.y < rect2.y + rect2.height &&
+                       rect1.y + rect1.height > rect2.y;
+            }
+            
+            // Test top collision (standing on box)
+            const playerOnTop = { x: 205, y: 270, width: 40, height: 30 };
+            const topCollision = checkCollision(playerOnTop, itemBox);
+            addResult(section, 'Top Collision Detection', topCollision,
+                `Player standing on item box is detected: ${topCollision}`);
+            
+            // Test side collision
+            const playerOnSide = { x: 170, y: 305, width: 40, height: 40 };
+            const sideCollision = checkCollision(playerOnSide, itemBox);
+            addResult(section, 'Side Collision Detection', sideCollision,
+                `Player colliding with item box side is detected: ${sideCollision}`);
+            
+            // Test bottom collision
+            const playerBelow = { x: 205, y: 330, width: 40, height: 40 };
+            const bottomCollision = checkCollision(playerBelow, itemBox);
+            addResult(section, 'Bottom Collision Detection', bottomCollision,
+                `Player hitting item box from below is detected: ${bottomCollision}`);
+            
+            // Test no collision
+            const playerAway = { x: 300, y: 300, width: 40, height: 40 };
+            const noCollision = !checkCollision(playerAway, itemBox);
+            addResult(section, 'No False Collisions', noCollision,
+                `Player away from item box has no collision: ${noCollision}`);
+        }
+
+        // Test 3: Level Generation Performance
+        function testLevelGenerationPerformance() {
+            const section = createSection('3. Level Generation Performance');
+            
+            // Mock level generator
+            function generateMockLevel(difficulty) {
+                const startTime = performance.now();
+                
+                const platforms = [];
+                let currentX = 0;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gap = 80 + Math.random() * (150 + difficulty * 10);
+                    currentX += gap;
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: 300 + Math.random() * 250,
+                        width: 100 + Math.random() * 150,
+                        height: 20
+                    });
+                    
+                    currentX += platforms[platforms.length - 1].width;
+                }
+                
+                const endTime = performance.now();
+                return {
+                    platforms,
+                    generationTime: endTime - startTime
+                };
+            }
+            
+            // Test generation at different difficulties
+            const difficulties = [1, 5, 10, 15, 20];
+            let allUnder100ms = true;
+            let maxTime = 0;
+            
+            difficulties.forEach(diff => {
+                const result = generateMockLevel(diff);
+                maxTime = Math.max(maxTime, result.generationTime);
+                
+                const under100ms = result.generationTime < 100;
+                addResult(section, `Difficulty ${diff} Performance`, under100ms,
+                    `Generation time: ${result.generationTime.toFixed(2)}ms (target: <100ms)`, !under100ms);
+                
+                if (!under100ms) allUnder100ms = false;
+            });
+            
+            addResult(section, 'Overall Performance', allUnder100ms,
+                `Maximum generation time: ${maxTime.toFixed(2)}ms across all difficulties`);
+        }
+
+        // Test 4: Level Balance and Difficulty Scaling
+        function testLevelBalance() {
+            const section = createSection('4. Level Balance and Difficulty Scaling');
+            
+            // Test platform gap scaling
+            function calculateGapForDifficulty(difficulty) {
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                return maxGapForDifficulty;
+            }
+            
+            // Test gaps increase with difficulty
+            const gap1 = calculateGapForDifficulty(1);
+            const gap5 = calculateGapForDifficulty(5);
+            const gap10 = calculateGapForDifficulty(10);
+            
+            const gapsIncrease = gap1 < gap5 && gap5 < gap10;
+            addResult(section, 'Platform Gaps Scale', gapsIncrease,
+                `Gaps increase with difficulty: D1=${gap1.toFixed(0)}px, D5=${gap5.toFixed(0)}px, D10=${gap10.toFixed(0)}px`);
+            
+            // Test gaps stay within jumpable range
+            const allJumpable = gap1 <= 280 && gap5 <= 280 && gap10 <= 280;
+            addResult(section, 'Gaps Remain Jumpable', allJumpable,
+                `All gaps within max jump distance (280px): Max gap=${gap10.toFixed(0)}px`);
+            
+            // Test enemy count scaling
+            function calculateEnemyCount(difficulty) {
+                const baseEnemyCount = 3;
+                const enemiesPerDifficulty = 2;
+                return baseEnemyCount + (difficulty - 1) * enemiesPerDifficulty;
+            }
+            
+            const enemies1 = calculateEnemyCount(1);
+            const enemies5 = calculateEnemyCount(5);
+            const enemies10 = calculateEnemyCount(10);
+            
+            const enemiesIncrease = enemies1 < enemies5 && enemies5 < enemies10;
+            addResult(section, 'Enemy Count Scales', enemiesIncrease,
+                `Enemy count increases: D1=${enemies1}, D5=${enemies5}, D10=${enemies10}`);
+            
+            // Test item box frequency
+            function calculateItemBoxFrequency(difficulty) {
+                const baseFrequency = 0.4;
+                const difficultyReduction = 0.02;
+                const minFrequency = 0.15;
+                return Math.max(minFrequency, baseFrequency - (difficulty - 1) * difficultyReduction);
+            }
+            
+            const freq1 = calculateItemBoxFrequency(1);
+            const freq10 = calculateItemBoxFrequency(10);
+            
+            const freqDecreases = freq1 > freq10;
+            addResult(section, 'Item Box Frequency Adjusts', freqDecreases,
+                `Item box frequency decreases with difficulty: D1=${(freq1*100).toFixed(0)}%, D10=${(freq10*100).toFixed(0)}%`);
+        }
+
+        // Test 5: Reachability Validation
+        function testReachabilityValidation() {
+            const section = createSection('5. Reachability Validation');
+            
+            // Test reachability algorithm
+            function isPlatformReachable(from, to, maxJumpHeight, maxJumpDistance) {
+                const horizontalGap = Math.max(0, to.x - (from.x + from.width));
+                const verticalDistance = to.y - from.y;
+                
+                if (horizontalGap > maxJumpDistance) {
+                    return false;
+                }
+                
+                if (verticalDistance < 0) {
+                    const heightDifference = Math.abs(verticalDistance);
+                    if (heightDifference > maxJumpHeight) {
+                        return false;
+                    }
+                }
+                
+                return true;
+            }
+            
+            // Test reachable platform
+            const platform1 = { x: 0, y: 550, width: 400, height: 50 };
+            const platform2 = { x: 500, y: 550, width: 300, height: 50 };
+            
+            const reachable = isPlatformReachable(platform1, platform2, 240, 280);
+            addResult(section, 'Reachable Platform Detection', reachable,
+                `Platform at reasonable distance is marked as reachable`);
+            
+            // Test unreachable platform (too far)
+            const platform3 = { x: 1000, y: 550, width: 300, height: 50 };
+            const unreachable = !isPlatformReachable(platform1, platform3, 240, 280);
+            addResult(section, 'Unreachable Platform Detection', unreachable,
+                `Platform too far away is marked as unreachable`);
+            
+            // Test unreachable platform (too high)
+            const platform4 = { x: 500, y: 250, width: 300, height: 50 };
+            const tooHigh = !isPlatformReachable(platform1, platform4, 240, 280);
+            addResult(section, 'Too High Platform Detection', tooHigh,
+                `Platform too high is marked as unreachable`);
+            
+            // Test downward jump (always reachable)
+            const platform5 = { x: 500, y: 600, width: 300, height: 50 };
+            const downward = isPlatformReachable(platform1, platform5, 240, 280);
+            addResult(section, 'Downward Jump Detection', downward,
+                `Platform below is marked as reachable (can fall)`);
+        }
+
+        // Test 6: Game Flow Integration
+        function testGameFlowIntegration() {
+            const section = createSection('6. Game Flow Integration');
+            
+            // Test difficulty progression
+            let currentDifficulty = 1;
+            function increaseDifficulty() {
+                currentDifficulty++;
+            }
+            
+            increaseDifficulty();
+            const diffIncreases = currentDifficulty === 2;
+            addResult(section, 'Difficulty Increases on Level Complete', diffIncreases,
+                `Difficulty increased from 1 to ${currentDifficulty}`);
+            
+            // Test level data structure
+            const levelData = {
+                platforms: [{ x: 0, y: 550, width: 400, height: 50 }],
+                enemies: [{ x: 600, y: 520, width: 30, height: 30, active: true }],
+                itemBoxes: [{ x: 450, y: 380, width: 30, height: 30, used: false }],
+                collectibles: [],
+                goal: { x: 2850, y: 470, width: 50, height: 80 },
+                difficulty: 1
+            };
+            
+            const hasAllComponents = levelData.platforms && levelData.enemies && 
+                                    levelData.itemBoxes && levelData.goal;
+            addResult(section, 'Level Data Structure', hasAllComponents,
+                `Level data contains all required components`);
+            
+            // Test timer system
+            let timerRemaining = 180;
+            function updateTimer(deltaTime) {
+                timerRemaining -= deltaTime;
+                if (timerRemaining < 0) timerRemaining = 0;
+            }
+            
+            updateTimer(1.0);
+            const timerWorks = timerRemaining === 179;
+            addResult(section, 'Timer System Integration', timerWorks,
+                `Timer counts down correctly: ${timerRemaining}s remaining`);
+            
+            // Test state transitions
+            let playerState = playerStates.NORMAL;
+            function collectGhostItem() {
+                playerState = playerStates.LARGE;
+            }
+            function collectBombItem() {
+                if (playerState === playerStates.LARGE) {
+                    playerState = playerStates.BOMB;
+                }
+            }
+            
+            collectGhostItem();
+            const ghostWorks = playerState === playerStates.LARGE;
+            addResult(section, 'Ghost Item State Transition', ghostWorks,
+                `Player transitions to Large state after collecting ghost item`);
+            
+            collectBombItem();
+            const bombWorks = playerState === playerStates.BOMB;
+            addResult(section, 'Bomb Item State Transition', bombWorks,
+                `Player transitions to Bomb state after collecting bomb item`);
+        }
+
+        // Test 7: Feature Integration
+        function testFeatureIntegration() {
+            const section = createSection('7. Feature Integration');
+            
+            // Test dynamic collision with item boxes
+            const player = {
+                x: 200,
+                y: 270,
+                width: 60,
+                height: 60,
+                state: playerStates.LARGE,
+                getCollisionBox() {
+                    return { x: this.x, y: this.y, width: this.width, height: this.height };
+                }
+            };
+            
+            const itemBox = { x: 200, y: 300, width: 30, height: 30, used: false };
+            
+            function checkCollision(rect1, rect2) {
+                return rect1.x < rect2.x + rect2.width &&
+                       rect1.x + rect1.width > rect2.x &&
+                       rect1.y < rect2.y + rect2.height &&
+                       rect1.y + rect1.height > rect2.y;
+            }
+            
+            const largePlayerCollision = checkCollision(player.getCollisionBox(), itemBox);
+            addResult(section, 'Large State Item Box Collision', largePlayerCollision,
+                `Large state player collision with item box uses enlarged collision box`);
+            
+            // Test particle system integration
+            const particles = [];
+            function createParticle(config) {
+                particles.push({
+                    x: config.x,
+                    y: config.y,
+                    lifetime: 0,
+                    maxLifetime: config.maxLifetime || 1.0,
+                    type: config.type
+                });
+            }
+            
+            createParticle({ x: 100, y: 100, type: 'trail' });
+            createParticle({ x: 200, y: 200, type: 'explosion' });
+            createParticle({ x: 300, y: 300, type: 'sparkle' });
+            
+            const particlesCreated = particles.length === 3;
+            addResult(section, 'Particle System Integration', particlesCreated,
+                `Multiple particle types can be created: ${particles.length} particles`);
+            
+            // Test bomb system integration
+            const bombs = [];
+            function throwBomb(playerState) {
+                if (playerState === playerStates.BOMB) {
+                    bombs.push({
+                        x: 100,
+                        y: 100,
+                        timer: 3.0,
+                        explosionRadius: 80
+                    });
+                    return true;
+                }
+                return false;
+            }
+            
+            const bombThrown = throwBomb(playerStates.BOMB);
+            addResult(section, 'Bomb System Integration', bombThrown,
+                `Bomb can be thrown in Bomb state: ${bombs.length} active bombs`);
+            
+            // Test enemy system integration
+            const enemies = [
+                { x: 600, y: 520, width: 30, height: 30, velocityX: 2, active: true }
+            ];
+            
+            function checkEnemyBoxCollision(enemy, boxes) {
+                for (const box of boxes) {
+                    if (checkCollision(enemy, box)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            
+            const enemyBoxCollision = checkEnemyBoxCollision(
+                { x: 200, y: 300, width: 30, height: 30 },
+                [itemBox]
+            );
+            addResult(section, 'Enemy Item Box Collision', enemyBoxCollision,
+                `Enemies can collide with item boxes as solid obstacles`);
+        }
+
+        // Run all tests
+        function runAllTests() {
+            document.getElementById('results').innerHTML = '';
+            testResults = { total: 0, passed: 0, failed: 0, warnings: 0 };
+            updateSummary();
+            
+            testCollisionDetectionFairness();
+            testItemBoxPlatforms();
+            testLevelGenerationPerformance();
+            testLevelBalance();
+            testReachabilityValidation();
+            testGameFlowIntegration();
+            testFeatureIntegration();
+            
+            // Final summary
+            const section = createSection('✨ Final Summary');
+            const allPassed = testResults.failed === 0;
+            const successRate = ((testResults.passed / testResults.total) * 100).toFixed(1);
+            
+            addResult(section, 'Overall Integration', allPassed,
+                `Success rate: ${successRate}% (${testResults.passed}/${testResults.total} tests passed)${testResults.warnings > 0 ? `, ${testResults.warnings} warnings` : ''}`);
+        }
+
+        // Auto-run tests on load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Box Placement Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            text-align: center;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+        canvas {
+            border: 2px solid #790ECB;
+            margin: 20px auto;
+            display: block;
+            background-color: #0a0a0a;
+        }
+        .stats {
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            display: inline-block;
+            margin: 10px;
+        }
+        .stat-item {
+            margin: 5px 0;
+        }
+        .info {
+            color: #00bfff;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Item Box Placement Demo</h1>
+    <p class="info">This demo shows how item boxes are algorithmically placed based on platform positions and difficulty level.</p>
+    
+    <div class="controls">
+        <button onclick="generateLevel(1)">Difficulty 1 (Easy)</button>
+        <button onclick="generateLevel(3)">Difficulty 3 (Medium)</button>
+        <button onclick="generateLevel(5)">Difficulty 5 (Hard)</button>
+        <button onclick="generateLevel(10)">Difficulty 10 (Expert)</button>
+        <button onclick="generateLevel(currentDifficulty)">Regenerate</button>
+    </div>
+    
+    <canvas id="gameCanvas" width="1400" height="600"></canvas>
+    
+    <div class="stats">
+        <div class="stat-item"><strong>Difficulty:</strong> <span id="difficulty">1</span></div>
+        <div class="stat-item"><strong>Platforms:</strong> <span id="platformCount">0</span></div>
+        <div class="stat-item"><strong>Item Boxes:</strong> <span id="itemBoxCount">0</span></div>
+        <div class="stat-item"><strong>Frequency:</strong> <span id="frequency">0%</span></div>
+    </div>
+    
+    <div class="info">
+        <p><strong>Legend:</strong></p>
+        <p>🟦 Gray = Platforms | 🟧 Orange = Item Boxes | 🟩 Green = Goal</p>
+        <p>Item boxes are placed above platforms at reachable heights</p>
+        <p>Higher difficulty = fewer item boxes for increased challenge</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let currentDifficulty = 1;
+        
+        // Level generator (same as in game.js)
+        const levelGenerator = {
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                platforms.push({
+                    x: 0,
+                    y: 550,
+                    width: 400,
+                    height: 50
+                });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: y,
+                        width: width,
+                        height: height
+                    });
+                    
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            placeItemBoxes(platforms, difficulty) {
+                const itemBoxes = [];
+                
+                const baseFrequency = 0.4;
+                const difficultyReduction = 0.02;
+                const minFrequency = 0.15;
+                
+                const frequency = Math.max(minFrequency, baseFrequency - (difficulty - 1) * difficultyReduction);
+                
+                const availablePlatforms = platforms.slice(1, -1);
+                
+                if (availablePlatforms.length === 0) {
+                    return itemBoxes;
+                }
+                
+                const itemBoxCount = Math.max(1, Math.floor(availablePlatforms.length * frequency));
+                const segmentSize = availablePlatforms.length / itemBoxCount;
+                
+                for (let i = 0; i < itemBoxCount; i++) {
+                    const segmentStart = Math.floor(i * segmentSize);
+                    const segmentEnd = Math.floor((i + 1) * segmentSize);
+                    
+                    const platformIndex = segmentStart + Math.floor(Math.random() * (segmentEnd - segmentStart));
+                    const platform = availablePlatforms[platformIndex];
+                    
+                    if (!platform) continue;
+                    
+                    const itemBoxWidth = 30;
+                    const itemBoxHeight = 30;
+                    const heightAbovePlatform = 60 + Math.random() * 40;
+                    
+                    const margin = 40;
+                    const minX = platform.x + margin;
+                    const maxX = platform.x + platform.width - margin - itemBoxWidth;
+                    
+                    if (maxX <= minX) {
+                        const itemBoxX = platform.x + (platform.width - itemBoxWidth) / 2;
+                        const itemBoxY = platform.y - heightAbovePlatform;
+                        
+                        const maxReachableHeight = 240;
+                        if (heightAbovePlatform <= maxReachableHeight) {
+                            itemBoxes.push({
+                                x: itemBoxX,
+                                y: itemBoxY,
+                                width: itemBoxWidth,
+                                height: itemBoxHeight,
+                                used: false
+                            });
+                        }
+                    } else {
+                        const itemBoxX = minX + Math.random() * (maxX - minX);
+                        const itemBoxY = platform.y - heightAbovePlatform;
+                        
+                        const maxReachableHeight = 240;
+                        if (heightAbovePlatform <= maxReachableHeight) {
+                            itemBoxes.push({
+                                x: itemBoxX,
+                                y: itemBoxY,
+                                width: itemBoxWidth,
+                                height: itemBoxHeight,
+                                used: false
+                            });
+                        }
+                    }
+                }
+                
+                return itemBoxes;
+            }
+        };
+        
+        function generateLevel(difficulty) {
+            currentDifficulty = difficulty;
+            const platforms = levelGenerator.generatePlatforms(difficulty);
+            const itemBoxes = levelGenerator.placeItemBoxes(platforms, difficulty);
+            
+            // Calculate goal position
+            const lastPlatform = platforms[platforms.length - 1];
+            const goal = {
+                x: lastPlatform.x + lastPlatform.width - 50,
+                y: lastPlatform.y - 80,
+                width: 50,
+                height: 80
+            };
+            
+            renderLevel(platforms, itemBoxes, goal);
+            updateStats(difficulty, platforms.length, itemBoxes.length);
+        }
+        
+        function renderLevel(platforms, itemBoxes, goal) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate camera position to show the level
+            const maxX = Math.max(...platforms.map(p => p.x + p.width));
+            const scale = Math.min(1, (canvas.width - 40) / maxX);
+            const offsetX = 20;
+            
+            // Draw platforms
+            ctx.fillStyle = '#4a4a4a';
+            ctx.strokeStyle = '#790ECB';
+            ctx.lineWidth = 2;
+            platforms.forEach(platform => {
+                const x = platform.x * scale + offsetX;
+                const y = platform.y * scale;
+                const width = platform.width * scale;
+                const height = platform.height * scale;
+                
+                ctx.fillRect(x, y, width, height);
+                ctx.strokeRect(x, y, width, height);
+            });
+            
+            // Draw item boxes
+            itemBoxes.forEach(box => {
+                const x = box.x * scale + offsetX;
+                const y = box.y * scale;
+                const width = box.width * scale;
+                const height = box.height * scale;
+                
+                // Draw box
+                ctx.fillStyle = '#FFA500';
+                ctx.fillRect(x, y, width, height);
+                
+                ctx.strokeStyle = '#FF8C00';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, y, width, height);
+                
+                // Draw question mark
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = `bold ${Math.max(14, 20 * scale)}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('?', x + width / 2, y + height / 2);
+                
+                // Draw line to platform below (for visualization)
+                ctx.strokeStyle = '#FFA500';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(x + width / 2, y + height);
+                
+                // Find platform below
+                const platform = platforms.find(p => 
+                    box.x >= p.x - 50 && box.x <= p.x + p.width + 50 && p.y > box.y
+                );
+                if (platform) {
+                    const platformX = (platform.x + platform.width / 2) * scale + offsetX;
+                    const platformY = platform.y * scale;
+                    ctx.lineTo(platformX, platformY);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            });
+            
+            // Draw goal
+            const goalX = goal.x * scale + offsetX;
+            const goalY = goal.y * scale;
+            const goalWidth = goal.width * scale;
+            const goalHeight = goal.height * scale;
+            
+            ctx.fillStyle = '#00ff00';
+            ctx.fillRect(goalX, goalY, goalWidth, goalHeight);
+            ctx.strokeStyle = '#00aa00';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(goalX, goalY, goalWidth, goalHeight);
+        }
+        
+        function updateStats(difficulty, platformCount, itemBoxCount) {
+            document.getElementById('difficulty').textContent = difficulty;
+            document.getElementById('platformCount').textContent = platformCount;
+            document.getElementById('itemBoxCount').textContent = itemBoxCount;
+            document.getElementById('frequency').textContent = 
+                ((itemBoxCount / platformCount) * 100).toFixed(1) + '%';
+        }
+        
+        // Generate initial level
+        generateLevel(1);
+    </script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enemy Placement Demo - Super Kiro World</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: #790ECB;
+            margin-bottom: 10px;
+        }
+        .controls {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+        button.active {
+            background-color: #00ff00;
+            color: #000;
+        }
+        canvas {
+            border: 3px solid #790ECB;
+            background-color: #0a0a0a;
+            margin: 10px 0;
+        }
+        .info {
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            max-width: 800px;
+            border-left: 4px solid #790ECB;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .stat {
+            background-color: #1a1a1a;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .stat-label {
+            color: #00FFFF;
+            font-size: 12px;
+        }
+        .stat-value {
+            color: #ffffff;
+            font-size: 20px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Enemy Placement Demo</h1>
+    <p>Visualizing difficulty-based enemy placement in Super Kiro World</p>
+    
+    <div class="controls">
+        <button onclick="generateLevel(1)" id="btn-1">Difficulty 1</button>
+        <button onclick="generateLevel(2)" id="btn-2">Difficulty 2</button>
+        <button onclick="generateLevel(3)" id="btn-3">Difficulty 3</button>
+        <button onclick="generateLevel(5)" id="btn-5">Difficulty 5</button>
+        <button onclick="generateLevel(10)" id="btn-10">Difficulty 10</button>
+        <button onclick="autoPlay()">Auto Play</button>
+    </div>
+    
+    <canvas id="gameCanvas" width="1000" height="500"></canvas>
+    
+    <div class="info">
+        <h3>Level Statistics</h3>
+        <div class="stats" id="stats"></div>
+    </div>
+    
+    <div class="info">
+        <h3>Legend</h3>
+        <p>🟦 <strong>Blue</strong> - Platforms (with purple outline)</p>
+        <p>🟥 <strong>Red</strong> - Enemies</p>
+        <p>🟩 <strong>Green</strong> - Goal Flag</p>
+        <p>⚪ <strong>Gray</strong> - Starting Platform (no enemies)</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let currentDifficulty = 1;
+        let autoPlayInterval = null;
+
+        // Level generator (same logic as game.js)
+        const levelGenerator = {
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                platforms.push({ x: 0, y: 450, width: 400, height: 50 });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 200;
+                    const maxY = 450;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({ x: currentX, y: y, width: width, height: height });
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            calculateEnemyCount(difficulty) {
+                const baseEnemyCount = 3;
+                const enemiesPerDifficulty = 2;
+                return baseEnemyCount + (difficulty - 1) * enemiesPerDifficulty;
+            },
+            
+            placeEnemies(platforms, difficulty) {
+                const enemies = [];
+                const enemyCount = this.calculateEnemyCount(difficulty);
+                
+                const availablePlatforms = platforms.slice(1);
+                if (availablePlatforms.length > 1) {
+                    availablePlatforms.pop();
+                }
+                
+                if (availablePlatforms.length === 0) {
+                    return enemies;
+                }
+                
+                for (let i = 0; i < enemyCount; i++) {
+                    const platformIndex = Math.floor((i / enemyCount) * availablePlatforms.length);
+                    const platform = availablePlatforms[platformIndex];
+                    
+                    if (!platform) continue;
+                    
+                    const enemyWidth = 30;
+                    const enemyHeight = 30;
+                    const margin = 50;
+                    const minX = platform.x + margin;
+                    const maxX = platform.x + platform.width - margin - enemyWidth;
+                    
+                    let enemyX, enemyY, patrolLeft, patrolRight;
+                    
+                    if (maxX <= minX) {
+                        enemyX = platform.x + (platform.width - enemyWidth) / 2;
+                        enemyY = platform.y - enemyHeight;
+                        patrolLeft = platform.x + 10;
+                        patrolRight = platform.x + platform.width - 10;
+                    } else {
+                        enemyX = minX + Math.random() * (maxX - minX);
+                        enemyY = platform.y - enemyHeight;
+                        patrolLeft = platform.x + 20;
+                        patrolRight = platform.x + platform.width - 20;
+                    }
+                    
+                    enemies.push({
+                        x: enemyX,
+                        y: enemyY,
+                        width: enemyWidth,
+                        height: enemyHeight,
+                        velocityX: 2,
+                        patrolLeft: patrolLeft,
+                        patrolRight: patrolRight,
+                        active: true
+                    });
+                }
+                
+                return enemies;
+            }
+        };
+
+        function generateLevel(difficulty) {
+            currentDifficulty = difficulty;
+            
+            // Update button states
+            document.querySelectorAll('.controls button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`btn-${difficulty}`).classList.add('active');
+            
+            // Generate level
+            const platforms = levelGenerator.generatePlatforms(difficulty);
+            const enemies = levelGenerator.placeEnemies(platforms, difficulty);
+            
+            // Calculate goal position
+            const lastPlatform = platforms[platforms.length - 1];
+            const goal = {
+                x: lastPlatform.x + lastPlatform.width - 50,
+                y: lastPlatform.y - 80,
+                width: 50,
+                height: 80
+            };
+            
+            // Draw level
+            drawLevel(platforms, enemies, goal, difficulty);
+            
+            // Update stats
+            updateStats(platforms, enemies, difficulty);
+        }
+
+        function drawLevel(platforms, enemies, goal, difficulty) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate scale to fit level in canvas
+            const maxX = Math.max(...platforms.map(p => p.x + p.width));
+            const scale = Math.min(canvas.width / maxX, 1);
+            const offsetY = 0;
+            
+            ctx.save();
+            ctx.scale(scale, 1);
+            
+            // Draw platforms
+            platforms.forEach((platform, index) => {
+                if (index === 0) {
+                    // Starting platform - gray
+                    ctx.fillStyle = '#666666';
+                } else {
+                    ctx.fillStyle = '#4a4a4a';
+                }
+                ctx.fillRect(platform.x, platform.y + offsetY, platform.width, platform.height);
+                
+                ctx.strokeStyle = '#790ECB';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(platform.x, platform.y + offsetY, platform.width, platform.height);
+            });
+            
+            // Draw goal
+            ctx.fillStyle = '#00ff00';
+            ctx.fillRect(goal.x, goal.y + offsetY, goal.width, goal.height);
+            ctx.strokeStyle = '#00aa00';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(goal.x, goal.y + offsetY, goal.width, goal.height);
+            
+            // Draw enemies
+            enemies.forEach(enemy => {
+                // Enemy body
+                ctx.fillStyle = '#FF4444';
+                ctx.fillRect(enemy.x, enemy.y + offsetY, enemy.width, enemy.height);
+                
+                ctx.strokeStyle = '#AA0000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(enemy.x, enemy.y + offsetY, enemy.width, enemy.height);
+                
+                // Enemy eyes
+                ctx.fillStyle = '#FFFFFF';
+                const eyeSize = 4;
+                const eyeY = enemy.y + offsetY + 8;
+                ctx.fillRect(enemy.x + 8, eyeY, eyeSize, eyeSize);
+                ctx.fillRect(enemy.x + 8, eyeY + 10, eyeSize, eyeSize);
+                
+                // Draw patrol boundaries (subtle lines)
+                ctx.strokeStyle = '#FF888888';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(enemy.patrolLeft, enemy.y + offsetY);
+                ctx.lineTo(enemy.patrolLeft, enemy.y + offsetY + enemy.height);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(enemy.patrolRight, enemy.y + offsetY);
+                ctx.lineTo(enemy.patrolRight, enemy.y + offsetY + enemy.height);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            });
+            
+            ctx.restore();
+            
+            // Draw difficulty label
+            ctx.fillStyle = '#790ECB';
+            ctx.font = 'bold 24px Arial';
+            ctx.fillText(`Difficulty: ${difficulty}`, 20, 30);
+        }
+
+        function updateStats(platforms, enemies, difficulty) {
+            const statsDiv = document.getElementById('stats');
+            const expectedEnemies = levelGenerator.calculateEnemyCount(difficulty);
+            
+            statsDiv.innerHTML = `
+                <div class="stat">
+                    <div class="stat-label">Difficulty</div>
+                    <div class="stat-value">${difficulty}</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Platforms</div>
+                    <div class="stat-value">${platforms.length}</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Enemies</div>
+                    <div class="stat-value">${enemies.length}</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Expected Enemies</div>
+                    <div class="stat-value">${expectedEnemies}</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Formula</div>
+                    <div class="stat-value">3 + (${difficulty}-1)×2</div>
+                </div>
+            `;
+        }
+
+        function autoPlay() {
+            if (autoPlayInterval) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                return;
+            }
+            
+            let diff = 1;
+            autoPlayInterval = setInterval(() => {
+                generateLevel(diff);
+                diff++;
+                if (diff > 10) diff = 1;
+            }, 2000);
+        }
+
+        // Generate initial level
+        generateLevel(1);
+    </script>
+</body>
+</html>

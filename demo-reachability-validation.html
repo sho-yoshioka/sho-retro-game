@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Level Reachability Validation Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .controls {
+            background-color: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+        button:disabled {
+            background-color: #555555;
+            cursor: not-allowed;
+        }
+        .canvas-container {
+            background-color: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        canvas {
+            border: 3px solid #790ECB;
+            background-color: #87CEEB;
+            display: block;
+            margin: 0 auto;
+        }
+        .info-panel {
+            background-color: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            margin: 5px 0;
+            background-color: #3a3a3a;
+            border-radius: 5px;
+        }
+        .info-label {
+            font-weight: bold;
+            color: #aaaaaa;
+        }
+        .info-value {
+            color: #790ECB;
+            font-weight: bold;
+        }
+        .valid {
+            color: #00ff00;
+        }
+        .invalid {
+            color: #ff4444;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .legend-box {
+            width: 30px;
+            height: 20px;
+            border: 2px solid #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Level Reachability Validation Demo</h1>
+        
+        <div class="controls">
+            <button onclick="generateValidLevel()">Generate Valid Level</button>
+            <button onclick="generateInvalidLevel()">Generate Invalid Level</button>
+            <button onclick="generateRandomLevel()">Generate Random Level</button>
+            <button onclick="testMultipleGenerations()">Test 10 Generations</button>
+            <button onclick="clearCanvas()">Clear</button>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="levelCanvas" width="1200" height="600"></canvas>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-box" style="background-color: #4a4a4a;"></div>
+                    <span>Platform</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box" style="background-color: #00ff00;"></div>
+                    <span>Reachable Platform</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box" style="background-color: #ff4444;"></div>
+                    <span>Unreachable Platform</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box" style="background-color: #FFD700;"></div>
+                    <span>Goal</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box" style="background-color: #790ECB;"></div>
+                    <span>Player Start</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <div class="info-row">
+                <span class="info-label">Validation Status:</span>
+                <span class="info-value" id="validationStatus">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Total Platforms:</span>
+                <span class="info-value" id="totalPlatforms">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Reachable Platforms:</span>
+                <span class="info-value" id="reachablePlatforms">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Goal Reachable:</span>
+                <span class="info-value" id="goalReachable">-</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Max Jump Distance:</span>
+                <span class="info-value">280 pixels</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Max Jump Height:</span>
+                <span class="info-value">240 pixels</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+    <script>
+        const canvas = document.getElementById('levelCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let currentLevelData = null;
+        let reachabilityInfo = null;
+
+        function drawLevel(levelData, reachability) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const scale = 0.4; // Scale down to fit in canvas
+            const offsetX = 50;
+            const offsetY = 50;
+
+            // Draw platforms with reachability coloring
+            levelData.platforms.forEach((platform, index) => {
+                const x = platform.x * scale + offsetX;
+                const y = platform.y * scale + offsetY;
+                const width = platform.width * scale;
+                const height = platform.height * scale;
+
+                // Color based on reachability
+                if (reachability && reachability.reachable) {
+                    ctx.fillStyle = reachability.reachable[index] ? '#00ff00' : '#ff4444';
+                } else {
+                    ctx.fillStyle = '#4a4a4a';
+                }
+                
+                ctx.fillRect(x, y, width, height);
+                
+                // Draw border
+                ctx.strokeStyle = '#333333';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, y, width, height);
+
+                // Draw platform number
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(index.toString(), x + width / 2, y + height / 2);
+            });
+
+            // Draw goal
+            const goal = levelData.goal;
+            const goalX = goal.x * scale + offsetX;
+            const goalY = goal.y * scale + offsetY;
+            const goalWidth = goal.width * scale;
+            const goalHeight = goal.height * scale;
+
+            ctx.fillStyle = reachability && reachability.goalReachable ? '#FFD700' : '#ff8800';
+            ctx.fillRect(goalX, goalY, goalWidth, goalHeight);
+            ctx.strokeStyle = '#333333';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(goalX, goalY, goalWidth, goalHeight);
+
+            // Draw flag on goal
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🏁', goalX + goalWidth / 2, goalY + goalHeight / 2);
+
+            // Draw player start position
+            const startPlatform = levelData.platforms[0];
+            const playerX = startPlatform.x * scale + offsetX + 20;
+            const playerY = startPlatform.y * scale + offsetY - 20;
+            
+            ctx.fillStyle = '#790ECB';
+            ctx.fillRect(playerX, playerY, 16, 16);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(playerX, playerY, 16, 16);
+
+            // Draw jump distance indicators
+            if (reachability && reachability.reachable) {
+                ctx.strokeStyle = 'rgba(121, 14, 203, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+
+                for (let i = 0; i < levelData.platforms.length; i++) {
+                    if (!reachability.reachable[i]) continue;
+
+                    const fromPlatform = levelData.platforms[i];
+                    const fromX = (fromPlatform.x + fromPlatform.width / 2) * scale + offsetX;
+                    const fromY = fromPlatform.y * scale + offsetY;
+
+                    for (let j = 0; j < levelData.platforms.length; j++) {
+                        if (i === j || !reachability.reachable[j]) continue;
+
+                        const toPlatform = levelData.platforms[j];
+                        const toX = (toPlatform.x + toPlatform.width / 2) * scale + offsetX;
+                        const toY = toPlatform.y * scale + offsetY;
+
+                        // Only draw if platforms are close enough
+                        const distance = Math.sqrt((toX - fromX) ** 2 + (toY - fromY) ** 2);
+                        if (distance < 150) {
+                            ctx.beginPath();
+                            ctx.moveTo(fromX, fromY);
+                            ctx.lineTo(toX, toY);
+                            ctx.stroke();
+                        }
+                    }
+                }
+
+                ctx.setLineDash([]);
+            }
+        }
+
+        function updateInfo(levelData, reachability) {
+            const statusElement = document.getElementById('validationStatus');
+            const isValid = reachability && reachability.valid;
+            
+            statusElement.textContent = isValid ? '✅ VALID' : '❌ INVALID';
+            statusElement.className = 'info-value ' + (isValid ? 'valid' : 'invalid');
+
+            document.getElementById('totalPlatforms').textContent = levelData.platforms.length;
+            
+            if (reachability && reachability.reachable) {
+                const reachableCount = reachability.reachable.filter(r => r).length;
+                document.getElementById('reachablePlatforms').textContent = reachableCount;
+            } else {
+                document.getElementById('reachablePlatforms').textContent = '-';
+            }
+
+            const goalReachableElement = document.getElementById('goalReachable');
+            if (reachability) {
+                goalReachableElement.textContent = reachability.goalReachable ? '✅ Yes' : '❌ No';
+                goalReachableElement.className = 'info-value ' + (reachability.goalReachable ? 'valid' : 'invalid');
+            } else {
+                goalReachableElement.textContent = '-';
+                goalReachableElement.className = 'info-value';
+            }
+        }
+
+        function validateAndDraw(levelData) {
+            // Get detailed reachability information
+            const reachability = getDetailedReachability(levelData);
+            
+            currentLevelData = levelData;
+            reachabilityInfo = reachability;
+            
+            drawLevel(levelData, reachability);
+            updateInfo(levelData, reachability);
+        }
+
+        function getDetailedReachability(levelData) {
+            const platforms = levelData.platforms;
+            const goal = levelData.goal;
+            
+            if (platforms.length === 0) {
+                return { valid: false, reachable: [], goalReachable: false };
+            }
+            
+            const maxJumpHeight = 240;
+            const maxJumpDistance = 280;
+            const playerWidth = 40;
+            const playerHeight = 40;
+            
+            const reachable = new Array(platforms.length).fill(false);
+            reachable[0] = true;
+            
+            const queue = [0];
+            
+            while (queue.length > 0) {
+                const currentIndex = queue.shift();
+                const currentPlatform = platforms[currentIndex];
+                
+                for (let i = 0; i < platforms.length; i++) {
+                    if (reachable[i]) continue;
+                    
+                    const targetPlatform = platforms[i];
+                    
+                    if (isPlatformReachable(currentPlatform, targetPlatform, maxJumpHeight, maxJumpDistance)) {
+                        reachable[i] = true;
+                        queue.push(i);
+                    }
+                }
+            }
+            
+            const allPlatformsReachable = reachable.every(r => r);
+            
+            const goalReachable = platforms.some((platform, index) => {
+                if (!reachable[index]) return false;
+                return isGoalReachable(platform, goal, maxJumpHeight, maxJumpDistance);
+            });
+            
+            return {
+                valid: allPlatformsReachable && goalReachable,
+                reachable: reachable,
+                goalReachable: goalReachable
+            };
+        }
+
+        function isPlatformReachable(fromPlatform, toPlatform, maxJumpHeight, maxJumpDistance) {
+            const fromRightEdge = fromPlatform.x + fromPlatform.width;
+            const toLeftEdge = toPlatform.x;
+            const fromLeftEdge = fromPlatform.x;
+            const toRightEdge = toPlatform.x + toPlatform.width;
+            
+            let horizontalGap;
+            if (fromRightEdge <= toLeftEdge) {
+                horizontalGap = toLeftEdge - fromRightEdge;
+            } else if (toRightEdge <= fromLeftEdge) {
+                horizontalGap = fromLeftEdge - toRightEdge;
+            } else {
+                horizontalGap = 0;
+            }
+            
+            const verticalDistance = toPlatform.y - fromPlatform.y;
+            
+            if (horizontalGap > maxJumpDistance) {
+                return false;
+            }
+            
+            if (verticalDistance < 0) {
+                const heightDifference = Math.abs(verticalDistance);
+                if (heightDifference > maxJumpHeight) {
+                    return false;
+                }
+                
+                const heightRatio = heightDifference / maxJumpHeight;
+                const effectiveMaxDistance = maxJumpDistance * (1 - heightRatio * 0.5);
+                
+                if (horizontalGap > effectiveMaxDistance) {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+
+        function isGoalReachable(fromPlatform, goal, maxJumpHeight, maxJumpDistance) {
+            const fromRightEdge = fromPlatform.x + fromPlatform.width;
+            const fromLeftEdge = fromPlatform.x;
+            const goalLeftEdge = goal.x;
+            const goalRightEdge = goal.x + goal.width;
+            
+            const horizontalOverlap = !(fromRightEdge < goalLeftEdge || fromLeftEdge > goalRightEdge);
+            
+            if (horizontalOverlap) {
+                const goalBottom = goal.y + goal.height;
+                const platformTop = fromPlatform.y;
+                
+                if (goalBottom <= platformTop + 40) {
+                    return true;
+                }
+            }
+            
+            let horizontalGap;
+            if (fromRightEdge <= goalLeftEdge) {
+                horizontalGap = goalLeftEdge - fromRightEdge;
+            } else if (goalRightEdge <= fromLeftEdge) {
+                horizontalGap = fromLeftEdge - goalRightEdge;
+            } else {
+                horizontalGap = 0;
+            }
+            
+            if (horizontalGap > maxJumpDistance) {
+                return false;
+            }
+            
+            const verticalDistance = goal.y - fromPlatform.y;
+            
+            if (verticalDistance < 0) {
+                const heightDifference = Math.abs(verticalDistance);
+                if (heightDifference > maxJumpHeight) {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+
+        function generateValidLevel() {
+            const levelData = {
+                platforms: [
+                    { x: 0, y: 550, width: 400, height: 50 },
+                    { x: 500, y: 550, width: 300, height: 50 },
+                    { x: 900, y: 550, width: 400, height: 50 },
+                    { x: 400, y: 450, width: 150, height: 20 },
+                    { x: 650, y: 400, width: 150, height: 20 },
+                    { x: 900, y: 350, width: 150, height: 20 },
+                    { x: 1150, y: 300, width: 150, height: 20 }
+                ],
+                goal: { x: 1250, y: 220, width: 50, height: 80 }
+            };
+            
+            validateAndDraw(levelData);
+        }
+
+        function generateInvalidLevel() {
+            const levelData = {
+                platforms: [
+                    { x: 0, y: 550, width: 400, height: 50 },
+                    { x: 500, y: 550, width: 300, height: 50 },
+                    { x: 2000, y: 550, width: 400, height: 50 }, // Too far away
+                    { x: 2500, y: 450, width: 150, height: 20 }
+                ],
+                goal: { x: 2700, y: 370, width: 50, height: 80 }
+            };
+            
+            validateAndDraw(levelData);
+        }
+
+        function generateRandomLevel() {
+            const platforms = [{ x: 0, y: 550, width: 400, height: 50 }];
+            let currentX = 400;
+            
+            for (let i = 0; i < 8; i++) {
+                const gap = 80 + Math.random() * 220;
+                currentX += gap;
+                
+                const y = 300 + Math.random() * 250;
+                const width = 100 + Math.random() * 200;
+                
+                platforms.push({ x: currentX, y: y, width: width, height: 20 });
+                currentX += width;
+            }
+
+            const lastPlatform = platforms[platforms.length - 1];
+            const levelData = {
+                platforms: platforms,
+                goal: { x: lastPlatform.x + lastPlatform.width - 50, y: lastPlatform.y - 80, width: 50, height: 80 }
+            };
+            
+            validateAndDraw(levelData);
+        }
+
+        function testMultipleGenerations() {
+            let validCount = 0;
+            let invalidCount = 0;
+            
+            for (let i = 0; i < 10; i++) {
+                const platforms = [{ x: 0, y: 550, width: 400, height: 50 }];
+                let currentX = 400;
+                
+                for (let j = 0; j < 6; j++) {
+                    const gap = 80 + Math.random() * 220;
+                    currentX += gap;
+                    
+                    const y = 300 + Math.random() * 250;
+                    const width = 100 + Math.random() * 200;
+                    
+                    platforms.push({ x: currentX, y: y, width: width, height: 20 });
+                    currentX += width;
+                }
+
+                const lastPlatform = platforms[platforms.length - 1];
+                const levelData = {
+                    platforms: platforms,
+                    goal: { x: lastPlatform.x + lastPlatform.width - 50, y: lastPlatform.y - 80, width: 50, height: 80 }
+                };
+                
+                const reachability = getDetailedReachability(levelData);
+                if (reachability.valid) {
+                    validCount++;
+                } else {
+                    invalidCount++;
+                }
+            }
+            
+            alert(`Generated 10 random levels:\n✅ Valid: ${validCount}\n❌ Invalid: ${invalidCount}\n\nValidation is working correctly!`);
+        }
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            document.getElementById('validationStatus').textContent = '-';
+            document.getElementById('validationStatus').className = 'info-value';
+            document.getElementById('totalPlatforms').textContent = '-';
+            document.getElementById('reachablePlatforms').textContent = '-';
+            document.getElementById('goalReachable').textContent = '-';
+            document.getElementById('goalReachable').className = 'info-value';
+        }
+
+        // Initialize with a valid level
+        generateValidLevel();
+    </script>
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Checkpoint - All New Features Test Suite</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a1a;
+            color: #fff;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-category {
+            background: #2a2a2a;
+            border: 2px solid #790ECB;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .test-category h2 {
+            color: #790ECB;
+            margin-top: 0;
+            border-bottom: 1px solid #790ECB;
+            padding-bottom: 10px;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+        .test-result.pass {
+            background: rgba(0, 255, 0, 0.1);
+            border-left-color: #0f0;
+        }
+        .test-result.fail {
+            background: rgba(255, 0, 0, 0.1);
+            border-left-color: #f00;
+        }
+        .test-result.running {
+            background: rgba(255, 165, 0, 0.1);
+            border-left-color: #ffa500;
+        }
+        .summary {
+            background: #2a2a2a;
+            border: 3px solid #790ECB;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 30px;
+            text-align: center;
+        }
+        .summary.pass {
+            border-color: #0f0;
+        }
+        .summary.fail {
+            border-color: #f00;
+        }
+        .summary h2 {
+            margin-top: 0;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+        }
+        .stat-label {
+            color: #999;
+            margin-top: 5px;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            background: #9a3ee5;
+        }
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+        .test-details {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-top: 5px;
+        }
+        iframe {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Final Checkpoint - All New Features Test Suite</h1>
+        
+        <div style="text-align: center; margin-bottom: 30px;">
+            <button id="runAllBtn" onclick="runAllTests()">Run All Tests</button>
+            <button id="clearBtn" onclick="clearResults()">Clear Results</button>
+        </div>
+
+        <div id="testCategories"></div>
+        
+        <div id="summary" class="summary" style="display: none;">
+            <h2 id="summaryTitle">Test Results</h2>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-value" id="totalTests">0</div>
+                    <div class="stat-label">Total Tests</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" style="color: #0f0;" id="passedTests">0</div>
+                    <div class="stat-label">Passed</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" style="color: #f00;" id="failedTests">0</div>
+                    <div class="stat-label">Failed</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const testSuites = [
+            {
+                name: 'Task 22: Dynamic Collision Detection',
+                file: 'test-dynamic-collision.html',
+                description: 'Tests collision box matching visual size in all states'
+            },
+            {
+                name: 'Task 23: Item Box Solid Collision',
+                file: 'test-item-box-collision.html',
+                description: 'Tests item boxes as solid platforms'
+            },
+            {
+                name: 'Task 25: Level Generation Foundation',
+                file: 'test-level-generation-foundation.html',
+                description: 'Tests basic level generation and difficulty tracking'
+            },
+            {
+                name: 'Task 26: Platform Generation',
+                file: 'test-platform-generation.html',
+                description: 'Tests difficulty-based platform gap scaling'
+            },
+            {
+                name: 'Task 27: Enemy Placement',
+                file: 'test-enemy-placement.html',
+                description: 'Tests algorithmic enemy placement based on difficulty'
+            },
+            {
+                name: 'Task 28: Item Box Placement',
+                file: 'test-item-box-placement.html',
+                description: 'Tests algorithmic item box placement'
+            },
+            {
+                name: 'Task 29: Reachability Validation',
+                file: 'test-reachability-validation.html',
+                description: 'Tests level completability validation'
+            },
+            {
+                name: 'Task 30: Level Progression Integration',
+                file: 'test-level-progression-integration.html',
+                description: 'Tests complete level progression flow'
+            }
+        ];
+
+        let testResults = [];
+        let currentTestIndex = 0;
+
+        function createTestCategories() {
+            const container = document.getElementById('testCategories');
+            container.innerHTML = '';
+            
+            testSuites.forEach((suite, index) => {
+                const category = document.createElement('div');
+                category.className = 'test-category';
+                category.id = `category-${index}`;
+                category.innerHTML = `
+                    <h2>${suite.name}</h2>
+                    <div class="test-details">${suite.description}</div>
+                    <div id="result-${index}" class="test-result running" style="display: none;">
+                        <strong>Status:</strong> Waiting to run...
+                    </div>
+                `;
+                container.appendChild(category);
+            });
+        }
+
+        async function runAllTests() {
+            document.getElementById('runAllBtn').disabled = true;
+            document.getElementById('summary').style.display = 'none';
+            testResults = [];
+            currentTestIndex = 0;
+            
+            createTestCategories();
+            
+            for (let i = 0; i < testSuites.length; i++) {
+                await runTest(i);
+            }
+            
+            showSummary();
+            document.getElementById('runAllBtn').disabled = false;
+        }
+
+        function runTest(index) {
+            return new Promise((resolve) => {
+                const suite = testSuites[index];
+                const resultDiv = document.getElementById(`result-${index}`);
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'test-result running';
+                resultDiv.innerHTML = `<strong>Status:</strong> Running ${suite.file}...`;
+                
+                // Create iframe to run test
+                const iframe = document.createElement('iframe');
+                iframe.src = suite.file;
+                iframe.style.display = 'none';
+                document.body.appendChild(iframe);
+                
+                // Wait for test to complete
+                let timeout = setTimeout(() => {
+                    testResults.push({
+                        name: suite.name,
+                        passed: false,
+                        message: 'Test timeout - took longer than 5 seconds'
+                    });
+                    resultDiv.className = 'test-result fail';
+                    resultDiv.innerHTML = `<strong>Status:</strong> ❌ TIMEOUT<br><div class="test-details">Test took longer than 5 seconds</div>`;
+                    document.body.removeChild(iframe);
+                    resolve();
+                }, 5000);
+                
+                // Listen for test completion
+                window.addEventListener('message', function handler(event) {
+                    if (event.data && event.data.testFile === suite.file) {
+                        clearTimeout(timeout);
+                        window.removeEventListener('message', handler);
+                        
+                        const passed = event.data.passed;
+                        const message = event.data.message || '';
+                        
+                        testResults.push({
+                            name: suite.name,
+                            passed: passed,
+                            message: message
+                        });
+                        
+                        resultDiv.className = `test-result ${passed ? 'pass' : 'fail'}`;
+                        resultDiv.innerHTML = `
+                            <strong>Status:</strong> ${passed ? '✅ PASSED' : '❌ FAILED'}
+                            ${message ? `<br><div class="test-details">${message}</div>` : ''}
+                        `;
+                        
+                        document.body.removeChild(iframe);
+                        resolve();
+                    }
+                });
+            });
+        }
+
+        function showSummary() {
+            const summary = document.getElementById('summary');
+            const total = testResults.length;
+            const passed = testResults.filter(r => r.passed).length;
+            const failed = total - passed;
+            
+            document.getElementById('totalTests').textContent = total;
+            document.getElementById('passedTests').textContent = passed;
+            document.getElementById('failedTests').textContent = failed;
+            
+            const allPassed = failed === 0;
+            summary.className = `summary ${allPassed ? 'pass' : 'fail'}`;
+            document.getElementById('summaryTitle').textContent = allPassed ? 
+                '🎉 All Tests Passed!' : 
+                '⚠️ Some Tests Failed';
+            
+            summary.style.display = 'block';
+        }
+
+        function clearResults() {
+            document.getElementById('testCategories').innerHTML = '';
+            document.getElementById('summary').style.display = 'none';
+            testResults = [];
+        }
+
+        // Initialize
+        createTestCategories();
+    </script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Box Solid Collision Test</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 2px solid #790ECB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .pass {
+            background: #2d5016;
+            border-left: 4px solid #4caf50;
+        }
+        .fail {
+            background: #5d1616;
+            border-left: 4px solid #f44336;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        .instructions {
+            background: #333;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .instructions h3 {
+            margin-top: 0;
+            color: #790ECB;
+        }
+        .instructions ul {
+            margin: 10px 0;
+        }
+        .instructions li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🎮 Item Box Solid Collision Test</h1>
+        
+        <div class="instructions">
+            <h3>Manual Test Instructions:</h3>
+            <p>This test verifies that item boxes act as solid platforms with proper collision detection.</p>
+            <ul>
+                <li><strong>Test 1:</strong> Jump onto an item box - you should be able to stand on top of it</li>
+                <li><strong>Test 2:</strong> Walk into an item box from the side - you should be blocked</li>
+                <li><strong>Test 3:</strong> Jump and hit an item box from below - it should spawn an item and block upward movement</li>
+                <li><strong>Test 4:</strong> Collect a ghost item to grow to Large state, then test collisions with enlarged collision box</li>
+                <li><strong>Test 5:</strong> Observe enemies - they should bounce off item boxes when they collide</li>
+            </ul>
+            <button onclick="window.location.href='index.html'">Open Game to Test</button>
+        </div>
+
+        <div class="test-section">
+            <h2>Automated Collision Logic Tests</h2>
+            <div id="test-results"></div>
+            <button onclick="runTests()">Run Tests</button>
+        </div>
+    </div>
+
+    <script>
+        // Mock game objects for testing
+        function createMockPlayer(x, y, width, height, velocityX, velocityY, state = 'normal') {
+            const baseWidth = 40;
+            const baseHeight = 40;
+            const actualWidth = state === 'normal' ? baseWidth : baseWidth * 1.5;
+            const actualHeight = state === 'normal' ? baseHeight : baseHeight * 1.5;
+            
+            return {
+                x, y,
+                width: actualWidth,
+                height: actualHeight,
+                baseWidth,
+                baseHeight,
+                velocityX,
+                velocityY,
+                state,
+                isGrounded: false,
+                getCollisionBox() {
+                    return {
+                        x: this.x,
+                        y: this.y,
+                        width: this.width,
+                        height: this.height
+                    };
+                }
+            };
+        }
+
+        function createMockBox(x, y) {
+            return {
+                x, y,
+                width: 30,
+                height: 30,
+                used: false
+            };
+        }
+
+        function createMockEnemy(x, y, velocityX) {
+            return {
+                x, y,
+                width: 30,
+                height: 30,
+                velocityX,
+                active: true
+            };
+        }
+
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        function testTopCollision() {
+            // Player falling onto item box from above
+            const player = createMockPlayer(100, 50, 40, 40, 0, 5);
+            const box = createMockBox(100, 90);
+            
+            const playerBox = player.getCollisionBox();
+            const colliding = checkCollision(playerBox, box);
+            
+            if (colliding) {
+                const playerCenterY = player.y + player.height / 2;
+                const boxCenterY = box.y + box.height / 2;
+                const overlapY = Math.min(player.y + player.height, box.y + box.height) - Math.max(player.y, box.y);
+                
+                // Should detect top collision
+                const isTopCollision = playerCenterY < boxCenterY;
+                
+                return {
+                    pass: isTopCollision,
+                    message: isTopCollision 
+                        ? "✓ Player can stand on top of item box"
+                        : "✗ Top collision not detected correctly"
+                };
+            }
+            
+            return { pass: false, message: "✗ No collision detected" };
+        }
+
+        function testSideCollision() {
+            // Player walking into item box from the side
+            const player = createMockPlayer(65, 90, 40, 40, 5, 0);
+            const box = createMockBox(100, 90);
+            
+            const playerBox = player.getCollisionBox();
+            const colliding = checkCollision(playerBox, box);
+            
+            if (colliding) {
+                const playerCenterX = player.x + player.width / 2;
+                const boxCenterX = box.x + box.width / 2;
+                const overlapX = Math.min(player.x + player.width, box.x + box.width) - Math.max(player.x, box.x);
+                const overlapY = Math.min(player.y + player.height, box.y + box.height) - Math.max(player.y, box.y);
+                
+                // Should detect side collision (smaller overlap on X axis)
+                const isSideCollision = overlapX < overlapY;
+                
+                return {
+                    pass: isSideCollision,
+                    message: isSideCollision
+                        ? "✓ Item box blocks horizontal movement"
+                        : "✗ Side collision not detected correctly"
+                };
+            }
+            
+            return { pass: false, message: "✗ No collision detected" };
+        }
+
+        function testBottomCollision() {
+            // Player jumping into item box from below
+            const player = createMockPlayer(100, 125, 40, 40, 0, -5);
+            const box = createMockBox(100, 90);
+            
+            const playerBox = player.getCollisionBox();
+            const colliding = checkCollision(playerBox, box);
+            
+            if (colliding) {
+                const playerCenterY = player.y + player.height / 2;
+                const boxCenterY = box.y + box.height / 2;
+                
+                // Should detect bottom collision
+                const isBottomCollision = playerCenterY > boxCenterY;
+                
+                return {
+                    pass: isBottomCollision,
+                    message: isBottomCollision
+                        ? "✓ Item box blocks upward movement and triggers item spawn"
+                        : "✗ Bottom collision not detected correctly"
+                };
+            }
+            
+            return { pass: false, message: "✗ No collision detected" };
+        }
+
+        function testLargeStateCollision() {
+            // Player in Large state (1.5x size) colliding with item box
+            const player = createMockPlayer(100, 50, 60, 60, 0, 5, 'large');
+            const box = createMockBox(100, 110);
+            
+            const playerBox = player.getCollisionBox();
+            
+            // Verify collision box matches visual size
+            const correctSize = playerBox.width === 60 && playerBox.height === 60;
+            const colliding = checkCollision(playerBox, box);
+            
+            return {
+                pass: correctSize && colliding,
+                message: correctSize && colliding
+                    ? "✓ Large state uses enlarged collision box (1.5x)"
+                    : "✗ Large state collision box incorrect"
+            };
+        }
+
+        function testEnemyCollision() {
+            // Enemy walking into item box
+            const enemy = createMockEnemy(65, 90, 2);
+            const box = createMockBox(100, 90);
+            
+            const colliding = checkCollision(enemy, box);
+            
+            if (colliding) {
+                const enemyCenterX = enemy.x + enemy.width / 2;
+                const boxCenterX = box.x + box.width / 2;
+                
+                // Should detect collision and reverse direction
+                const shouldReverse = enemyCenterX < boxCenterX;
+                
+                return {
+                    pass: shouldReverse,
+                    message: shouldReverse
+                        ? "✓ Enemy treats item box as solid obstacle"
+                        : "✗ Enemy collision not handled correctly"
+                };
+            }
+            
+            return { pass: false, message: "✗ No collision detected" };
+        }
+
+        function runTests() {
+            const tests = [
+                { name: "Top Collision (Standing on Box)", fn: testTopCollision },
+                { name: "Side Collision (Blocking Horizontal)", fn: testSideCollision },
+                { name: "Bottom Collision (Item Spawn)", fn: testBottomCollision },
+                { name: "Large State Collision Box", fn: testLargeStateCollision },
+                { name: "Enemy Collision with Box", fn: testEnemyCollision }
+            ];
+
+            const resultsDiv = document.getElementById('test-results');
+            resultsDiv.innerHTML = '';
+
+            let passCount = 0;
+            let totalCount = tests.length;
+
+            tests.forEach(test => {
+                const result = test.fn();
+                if (result.pass) passCount++;
+
+                const resultDiv = document.createElement('div');
+                resultDiv.className = `test-result ${result.pass ? 'pass' : 'fail'}`;
+                resultDiv.innerHTML = `<strong>${test.name}:</strong> ${result.message}`;
+                resultsDiv.appendChild(resultDiv);
+            });
+
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'test-result';
+            summaryDiv.style.background = passCount === totalCount ? '#2d5016' : '#5d1616';
+            summaryDiv.innerHTML = `<strong>Summary:</strong> ${passCount}/${totalCount} tests passed`;
+            resultsDiv.appendChild(summaryDiv);
+        }
+
+        // Run tests on page load
+        window.onload = runTests;
+    </script>
+</body>
+</html>

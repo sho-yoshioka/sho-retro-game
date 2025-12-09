@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Landing Particles Fix Demo - Super Kiro World</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body {
+            background: #1a1a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .demo-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .demo-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .demo-header h1 {
+            color: #790ECB;
+            margin-bottom: 10px;
+        }
+        
+        .demo-info {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #790ECB;
+        }
+        
+        .demo-info h2 {
+            color: #790ECB;
+            margin-top: 0;
+        }
+        
+        .demo-info ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .demo-info li {
+            margin: 8px 0;
+        }
+        
+        .game-wrapper {
+            position: relative;
+            text-align: center;
+        }
+        
+        #gameCanvas {
+            border: 2px solid #790ECB;
+            background: #000;
+        }
+        
+        .controls-info {
+            background: #333;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .controls-info strong {
+            color: #790ECB;
+        }
+        
+        .observation-panel {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        
+        .observation-panel h3 {
+            color: #790ECB;
+            margin-top: 0;
+        }
+        
+        .observation-item {
+            background: #333;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        
+        .observation-item.correct {
+            border-left: 4px solid #2d8b2d;
+        }
+        
+        .observation-item.incorrect {
+            border-left: 4px solid #8b2d2d;
+        }
+    </style>
+</head>
+<body>
+    <div class="demo-container">
+        <div class="demo-header">
+            <h1>🎮 Landing Particles Fix Demo</h1>
+            <p>Task 35: Fix landing particle effects to only trigger on landing</p>
+        </div>
+        
+        <div class="demo-info">
+            <h2>What Was Fixed</h2>
+            <p><strong>Problem:</strong> Landing explosion particles were being generated continuously while the player was standing on a platform, creating visual spam.</p>
+            <p><strong>Solution:</strong> Added state tracking to detect the transition from airborne to grounded, ensuring particles only appear on actual landings.</p>
+            
+            <h3>Implementation Details:</h3>
+            <ul>
+                <li>Added <code>wasGrounded</code> property to track previous frame's grounded state</li>
+                <li>Moved particle generation outside collision loop</li>
+                <li>Only generate particles when <code>isGrounded && !wasGrounded</code> (landing transition)</li>
+                <li>Particles suppressed when player remains grounded (standing)</li>
+                <li>Particles suppressed when player remains airborne (falling/jumping)</li>
+            </ul>
+        </div>
+        
+        <div class="game-wrapper">
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+            
+            <div class="hud">
+                <div class="hud-item">
+                    <span class="hud-label">Score:</span>
+                    <span id="score">0</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">High Score:</span>
+                    <span id="highScore">0</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">Lives:</span>
+                    <span id="lives">3</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">Time:</span>
+                    <span id="timer">03:00</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">Level:</span>
+                    <span id="level">1</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls-info">
+            <strong>Controls:</strong> Arrow Keys or WASD to move | Space/Up/W to jump | X to attack (Bomb state)
+        </div>
+        
+        <div class="observation-panel">
+            <h3>What to Observe:</h3>
+            
+            <div class="observation-item correct">
+                <strong>✅ Correct Behavior:</strong> When you land on a platform after jumping or falling, you should see a burst of golden explosion particles appear ONCE at the moment of landing.
+            </div>
+            
+            <div class="observation-item correct">
+                <strong>✅ Correct Behavior:</strong> While standing still on a platform, NO landing particles should appear.
+            </div>
+            
+            <div class="observation-item correct">
+                <strong>✅ Correct Behavior:</strong> While in the air (jumping or falling), NO landing particles should appear.
+            </div>
+            
+            <div class="observation-item incorrect">
+                <strong>❌ Old Behavior (Fixed):</strong> Previously, particles would continuously spawn while standing on a platform, creating visual clutter.
+            </div>
+            
+            <h3>Test Scenarios:</h3>
+            <ul>
+                <li><strong>Jump and Land:</strong> Jump with Space and land on the same platform - particles should appear once</li>
+                <li><strong>Stand Still:</strong> Stand on a platform without moving - no particles should appear</li>
+                <li><strong>Jump Between Platforms:</strong> Jump from one platform to another - particles should appear only when landing</li>
+                <li><strong>Fall Off Edge:</strong> Walk off a platform edge and land on a lower platform - particles should appear on landing</li>
+            </ul>
+        </div>
+    </div>
+    
+    <script src="game.js"></script>
+</body>
+</html>

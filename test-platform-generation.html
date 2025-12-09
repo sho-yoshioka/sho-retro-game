@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Generation Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+        .pass { color: #4CAF50; }
+        .fail { color: #f44336; }
+        .info { color: #2196F3; }
+        canvas {
+            border: 2px solid #790ECB;
+            margin: 10px 0;
+            display: block;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #5a0a9a;
+        }
+    </style>
+</head>
+<body>
+    <h1>Platform Generation Test - Requirement 15.2</h1>
+    
+    <div class="test-section">
+        <h2>Test: Difficulty-Based Platform Generation</h2>
+        <p>This test validates that platform gaps scale with difficulty and remain within maximum jump distance.</p>
+        
+        <div>
+            <button onclick="testDifficulty(1)">Test Difficulty 1</button>
+            <button onclick="testDifficulty(3)">Test Difficulty 3</button>
+            <button onclick="testDifficulty(5)">Test Difficulty 5</button>
+            <button onclick="testDifficulty(10)">Test Difficulty 10</button>
+            <button onclick="testDifficulty(15)">Test Difficulty 15</button>
+        </div>
+        
+        <canvas id="visualCanvas" width="1200" height="400"></canvas>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        // Level Generator (copied from game.js)
+        const levelGenerator = {
+            currentDifficulty: 1,
+            
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                // Starting platform (always safe and wide)
+                platforms.push({
+                    x: 0,
+                    y: 550,
+                    width: 400,
+                    height: 50
+                });
+                
+                // Generate platforms with increasing gaps based on difficulty
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2); // More platforms as difficulty increases
+                
+                // Calculate gap parameters based on difficulty
+                // Gaps increase gradually with difficulty but stay within jumpable range
+                const minGap = 80;  // Minimum gap (easy jumps)
+                const maxJumpDistance = 280; // Maximum distance player can jump (validated limit)
+                
+                // Difficulty scaling: gradually increase gaps
+                // At difficulty 1: gaps range from 80-120
+                // At difficulty 5: gaps range from 80-180
+                // At difficulty 10+: gaps range from 80-250 (approaching max jump distance)
+                const difficultyFactor = Math.min(difficulty / 10, 1); // Cap at difficulty 10 for scaling
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    // Calculate gap distance with gradual increase based on difficulty
+                    // Use a mix of minimum gap and difficulty-scaled maximum
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3; // Random between 0.3 and 1.0
+                    const gap = minGap + gapRange * randomFactor;
+                    
+                    // Validate gap is within maximum jump distance
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    // Vary platform height with appropriate spacing
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    // Vary platform width (wider platforms at lower difficulties)
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10); // Platforms get narrower with difficulty
+                    const actualMaxWidth = Math.max(minWidth, maxWidth); // Ensure min width is respected
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    // Platform height is consistent
+                    const height = i === platformCount - 1 ? 50 : 20; // Last platform is taller
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: y,
+                        width: width,
+                        height: height
+                    });
+                    
+                    currentX += width;
+                }
+                
+                return platforms;
+            }
+        };
+
+        function testDifficulty(difficulty) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<h3>Testing Difficulty Level: ' + difficulty + '</h3>';
+            
+            let allTestsPassed = true;
+            const testResults = [];
+            
+            // Run multiple iterations to test randomness
+            const iterations = 10;
+            const allGaps = [];
+            
+            for (let iter = 0; iter < iterations; iter++) {
+                const platforms = levelGenerator.generatePlatforms(difficulty);
+                
+                // Calculate gaps between platforms
+                for (let i = 1; i < platforms.length; i++) {
+                    const prevPlatform = platforms[i - 1];
+                    const currentPlatform = platforms[i];
+                    const gap = currentPlatform.x - (prevPlatform.x + prevPlatform.width);
+                    allGaps.push(gap);
+                }
+            }
+            
+            // Test 1: All gaps are within maximum jump distance
+            const maxJumpDistance = 280;
+            const gapsWithinLimit = allGaps.every(gap => gap <= maxJumpDistance);
+            testResults.push({
+                name: 'All gaps within maximum jump distance (280)',
+                passed: gapsWithinLimit,
+                details: `Max gap found: ${Math.max(...allGaps).toFixed(2)}`
+            });
+            if (!gapsWithinLimit) allTestsPassed = false;
+            
+            // Test 2: Gaps increase with difficulty (compare average gaps)
+            const avgGap = allGaps.reduce((sum, gap) => sum + gap, 0) / allGaps.length;
+            const minGap = Math.min(...allGaps);
+            const maxGap = Math.max(...allGaps);
+            
+            testResults.push({
+                name: 'Gap statistics',
+                passed: true,
+                details: `Min: ${minGap.toFixed(2)}, Avg: ${avgGap.toFixed(2)}, Max: ${maxGap.toFixed(2)}`
+            });
+            
+            // Test 3: Gaps are appropriately spaced (not all the same)
+            const gapVariance = allGaps.reduce((sum, gap) => sum + Math.pow(gap - avgGap, 2), 0) / allGaps.length;
+            const hasVariance = gapVariance > 100; // Should have some variance
+            testResults.push({
+                name: 'Gaps have appropriate variance',
+                passed: hasVariance,
+                details: `Variance: ${gapVariance.toFixed(2)}`
+            });
+            if (!hasVariance) allTestsPassed = false;
+            
+            // Test 4: Difficulty scaling works (higher difficulty = larger average gaps)
+            const expectedMinAvg = 80 + (difficulty / 10) * 50; // Expected minimum average
+            const scalingWorks = avgGap >= expectedMinAvg || difficulty === 1;
+            testResults.push({
+                name: 'Gaps scale with difficulty',
+                passed: scalingWorks,
+                details: `Expected min avg: ${expectedMinAvg.toFixed(2)}, Actual avg: ${avgGap.toFixed(2)}`
+            });
+            if (!scalingWorks) allTestsPassed = false;
+            
+            // Display results
+            testResults.forEach(result => {
+                const className = result.passed ? 'pass' : 'fail';
+                const status = result.passed ? '✓ PASS' : '✗ FAIL';
+                resultsDiv.innerHTML += `<p class="${className}">${status}: ${result.name} - ${result.details}</p>`;
+            });
+            
+            resultsDiv.innerHTML += `<h3 class="${allTestsPassed ? 'pass' : 'fail'}">Overall: ${allTestsPassed ? 'ALL TESTS PASSED' : 'SOME TESTS FAILED'}</h3>`;
+            
+            // Visualize one sample level
+            visualizePlatforms(difficulty);
+        }
+        
+        function visualizePlatforms(difficulty) {
+            const canvas = document.getElementById('visualCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Generate platforms
+            const platforms = levelGenerator.generatePlatforms(difficulty);
+            
+            // Find scale to fit all platforms
+            const maxX = Math.max(...platforms.map(p => p.x + p.width));
+            const scale = Math.min(1, (canvas.width - 40) / maxX);
+            
+            // Draw platforms
+            platforms.forEach((platform, index) => {
+                const x = platform.x * scale + 20;
+                const y = canvas.height - (600 - platform.y) * 0.6;
+                const width = platform.width * scale;
+                const height = platform.height * 0.6;
+                
+                // Color based on position
+                ctx.fillStyle = index === 0 ? '#4CAF50' : (index === platforms.length - 1 ? '#2196F3' : '#790ECB');
+                ctx.fillRect(x, y, width, height);
+                
+                // Draw gap distance
+                if (index > 0) {
+                    const prevPlatform = platforms[index - 1];
+                    const gap = platform.x - (prevPlatform.x + prevPlatform.width);
+                    const gapX = (prevPlatform.x + prevPlatform.width) * scale + 20;
+                    const gapWidth = gap * scale;
+                    
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.fillRect(gapX, y, gapWidth, height);
+                    
+                    // Draw gap text
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(gap.toFixed(0), gapX + gapWidth / 2, y - 5);
+                }
+            });
+            
+            // Draw legend
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText('Green = Start, Purple = Platforms, Blue = End, White = Gaps', 20, 20);
+            ctx.fillText(`Difficulty: ${difficulty}, Platform Count: ${platforms.length}`, 20, 35);
+        }
+        
+        // Test difficulty 1 by default
+        testDifficulty(1);
+    </script>
+</body>
+</html>

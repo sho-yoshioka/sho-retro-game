@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Polish Demo - Super Kiro World</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: #790ECB;
+            margin-bottom: 10px;
+        }
+        .info-panel {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            max-width: 800px;
+            border-left: 4px solid #790ECB;
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .control-group {
+            background: #3a3a3a;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .control-group h3 {
+            margin: 0 0 10px 0;
+            color: #9a3de0;
+            font-size: 14px;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        canvas {
+            border: 3px solid #790ECB;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(121, 14, 203, 0.3);
+        }
+        .status {
+            background: #3a3a3a;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+            max-width: 800px;
+            width: 100%;
+        }
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            padding: 5px;
+        }
+        .status-label {
+            color: #9a3de0;
+        }
+        .status-value {
+            color: #00ff00;
+            font-weight: bold;
+        }
+        .checklist {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+            max-width: 800px;
+            width: 100%;
+        }
+        .checklist h3 {
+            color: #790ECB;
+            margin-top: 0;
+        }
+        .checklist-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: #3a3a3a;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .checklist-item:hover {
+            background: #4a4a4a;
+        }
+        .checklist-item.checked {
+            background: #1a4d1a;
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Final Polish Demo</h1>
+    
+    <div class="info-panel">
+        <h2 style="margin-top: 0;">Manual Testing Scenarios</h2>
+        <p>This demo allows you to test all new features in various scenarios to verify polish and integration.</p>
+        
+        <div class="controls">
+            <div class="control-group">
+                <h3>🎯 Player State</h3>
+                <button onclick="setPlayerState('normal')">Normal</button>
+                <button onclick="setPlayerState('large')">Large</button>
+                <button onclick="setPlayerState('bomb')">Bomb</button>
+            </div>
+            
+            <div class="control-group">
+                <h3>🎲 Difficulty</h3>
+                <button onclick="setDifficulty(1)">Easy (1)</button>
+                <button onclick="setDifficulty(5)">Medium (5)</button>
+                <button onclick="setDifficulty(10)">Hard (10)</button>
+            </div>
+            
+            <div class="control-group">
+                <h3>🗺️ Level Actions</h3>
+                <button onclick="generateNewLevel()">Generate New Level</button>
+                <button onclick="resetLevel()">Reset Level</button>
+            </div>
+            
+            <div class="control-group">
+                <h3>🧪 Test Scenarios</h3>
+                <button onclick="testCollisionFairness()">Test Collision</button>
+                <button onclick="testItemBoxPlatform()">Test Item Box</button>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <div class="status">
+        <h3 style="margin-top: 0; color: #790ECB;">Game Status</h3>
+        <div class="status-item">
+            <span class="status-label">Player State:</span>
+            <span class="status-value" id="playerState">Normal</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Collision Box:</span>
+            <span class="status-value" id="collisionBox">40x40</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Visual Size:</span>
+            <span class="status-value" id="visualSize">40x40</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Difficulty:</span>
+            <span class="status-value" id="difficulty">1</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Platform Count:</span>
+            <span class="status-value" id="platformCount">0</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Enemy Count:</span>
+            <span class="status-value" id="enemyCount">0</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Item Box Count:</span>
+            <span class="status-value" id="itemBoxCount">0</span>
+        </div>
+        <div class="status-item">
+            <span class="status-label">Generation Time:</span>
+            <span class="status-value" id="genTime">N/A</span>
+        </div>
+    </div>
+
+    <div class="checklist">
+        <h3>✅ Manual Testing Checklist</h3>
+        <p style="color: #9a3de0; font-size: 14px;">Click items to mark as tested</p>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Collision detection feels fair in Normal state
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Collision detection feels fair in Large state
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Collision detection feels fair in Bomb state
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Can stand on item boxes comfortably
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Item boxes block horizontal movement properly
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Hitting item box from below spawns items correctly
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Generated levels feel balanced at difficulty 1
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Generated levels feel balanced at difficulty 5
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Generated levels feel balanced at difficulty 10
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Platform gaps are challenging but fair
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Enemy placement feels appropriate
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Item boxes are placed at reachable locations
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Level generation completes quickly (< 100ms)
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ All generated levels are completable
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ State transitions work smoothly
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Particle effects enhance gameplay
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Bomb system integrates well
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Timer system works correctly
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Level progression feels smooth
+        </div>
+        <div class="checklist-item" onclick="toggleCheck(this)">
+            ☐ Overall game feel is polished
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Player states
+        const playerStates = {
+            NORMAL: 'normal',
+            LARGE: 'large',
+            BOMB: 'bomb'
+        };
+
+        // Game state
+        let player = {
+            x: 100,
+            y: 400,
+            baseWidth: 40,
+            baseHeight: 40,
+            width: 40,
+            height: 40,
+            state: playerStates.NORMAL,
+            velocityX: 0,
+            velocityY: 0,
+            
+            setState(newState) {
+                this.state = newState;
+                if (newState === playerStates.LARGE || newState === playerStates.BOMB) {
+                    this.width = this.baseWidth * 1.5;
+                    this.height = this.baseHeight * 1.5;
+                } else {
+                    this.width = this.baseWidth;
+                    this.height = this.baseHeight;
+                }
+                updateStatus();
+            },
+            
+            getCollisionBox() {
+                return {
+                    x: this.x,
+                    y: this.y,
+                    width: this.width,
+                    height: this.height
+                };
+            }
+        };
+
+        let currentDifficulty = 1;
+        let platforms = [];
+        let enemies = [];
+        let itemBoxes = [];
+        let generationTime = 0;
+
+        // Level generator
+        function generateLevel(difficulty) {
+            const startTime = performance.now();
+            
+            platforms = [];
+            enemies = [];
+            itemBoxes = [];
+            
+            // Generate platforms
+            platforms.push({ x: 0, y: 550, width: 400, height: 50 });
+            
+            let currentX = 400;
+            const platformCount = 10 + Math.floor(difficulty * 2);
+            
+            for (let i = 0; i < platformCount; i++) {
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                const gap = minGap + Math.random() * (maxGapForDifficulty - minGap);
+                currentX += gap;
+                
+                const y = 300 + Math.random() * 250;
+                const width = 100 + Math.random() * (200 - difficulty * 5);
+                
+                platforms.push({
+                    x: currentX,
+                    y: y,
+                    width: width,
+                    height: 20
+                });
+                
+                currentX += width;
+            }
+            
+            // Generate enemies
+            const enemyCount = 3 + (difficulty - 1) * 2;
+            for (let i = 0; i < enemyCount && i < platforms.length - 1; i++) {
+                const platform = platforms[i + 1];
+                enemies.push({
+                    x: platform.x + platform.width / 2 - 15,
+                    y: platform.y - 30,
+                    width: 30,
+                    height: 30
+                });
+            }
+            
+            // Generate item boxes
+            const itemBoxCount = Math.ceil(platforms.length * 0.3);
+            for (let i = 0; i < itemBoxCount && i < platforms.length - 1; i++) {
+                const platform = platforms[i + 1];
+                itemBoxes.push({
+                    x: platform.x + platform.width / 2 - 15,
+                    y: platform.y - 80,
+                    width: 30,
+                    height: 30,
+                    used: false
+                });
+            }
+            
+            const endTime = performance.now();
+            generationTime = endTime - startTime;
+            
+            updateStatus();
+        }
+
+        // Draw function
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw platforms
+            ctx.fillStyle = '#4a4a4a';
+            platforms.forEach(platform => {
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+                ctx.strokeStyle = '#790ECB';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(platform.x, platform.y, platform.width, platform.height);
+            });
+            
+            // Draw enemies
+            ctx.fillStyle = '#FF4444';
+            enemies.forEach(enemy => {
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+                ctx.strokeStyle = '#AA0000';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(enemy.x, enemy.y, enemy.width, enemy.height);
+            });
+            
+            // Draw item boxes
+            itemBoxes.forEach(box => {
+                if (box.used) {
+                    ctx.globalAlpha = 0.4;
+                    ctx.fillStyle = '#666666';
+                } else {
+                    ctx.fillStyle = '#FFA500';
+                }
+                ctx.fillRect(box.x, box.y, box.width, box.height);
+                ctx.globalAlpha = 1.0;
+                
+                ctx.strokeStyle = box.used ? '#444444' : '#FF8C00';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(box.x, box.y, box.width, box.height);
+                
+                ctx.fillStyle = box.used ? '#888888' : '#FFFFFF';
+                ctx.font = 'bold 20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('?', box.x + box.width / 2, box.y + box.height / 2);
+            });
+            
+            // Draw player
+            ctx.fillStyle = '#790ECB';
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            
+            // Draw collision box outline
+            const collisionBox = player.getCollisionBox();
+            ctx.strokeStyle = '#00FF00';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(collisionBox.x, collisionBox.y, collisionBox.width, collisionBox.height);
+            
+            // Draw state indicator
+            if (player.state === playerStates.LARGE) {
+                ctx.strokeStyle = '#00FF00';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(player.x - 2, player.y - 2, player.width + 4, player.height + 4);
+            } else if (player.state === playerStates.BOMB) {
+                ctx.strokeStyle = '#FF4500';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(player.x - 2, player.y - 2, player.width + 4, player.height + 4);
+            }
+            
+            // Draw labels
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Player', player.x + player.width / 2, player.y - 10);
+            
+            requestAnimationFrame(draw);
+        }
+
+        // Update status display
+        function updateStatus() {
+            document.getElementById('playerState').textContent = 
+                player.state.charAt(0).toUpperCase() + player.state.slice(1);
+            
+            const collisionBox = player.getCollisionBox();
+            document.getElementById('collisionBox').textContent = 
+                `${collisionBox.width}x${collisionBox.height}`;
+            
+            document.getElementById('visualSize').textContent = 
+                `${player.width}x${player.height}`;
+            
+            document.getElementById('difficulty').textContent = currentDifficulty;
+            document.getElementById('platformCount').textContent = platforms.length;
+            document.getElementById('enemyCount').textContent = enemies.length;
+            document.getElementById('itemBoxCount').textContent = itemBoxes.length;
+            document.getElementById('genTime').textContent = 
+                generationTime > 0 ? `${generationTime.toFixed(2)}ms` : 'N/A';
+        }
+
+        // Control functions
+        function setPlayerState(state) {
+            player.setState(playerStates[state.toUpperCase()]);
+        }
+
+        function setDifficulty(diff) {
+            currentDifficulty = diff;
+            updateStatus();
+        }
+
+        function generateNewLevel() {
+            generateLevel(currentDifficulty);
+        }
+
+        function resetLevel() {
+            player.x = 100;
+            player.y = 400;
+            player.setState(playerStates.NORMAL);
+            generateLevel(1);
+            currentDifficulty = 1;
+        }
+
+        function testCollisionFairness() {
+            alert('Test collision fairness:\n\n' +
+                  '1. Switch between Normal, Large, and Bomb states\n' +
+                  '2. Observe that collision box (green outline) matches visual size\n' +
+                  '3. Verify collision box updates immediately on state change\n' +
+                  '4. Check status panel shows matching dimensions');
+        }
+
+        function testItemBoxPlatform() {
+            alert('Test item box platform:\n\n' +
+                  '1. Generate a new level\n' +
+                  '2. Observe item boxes (orange with "?")\n' +
+                  '3. Verify they are positioned above platforms\n' +
+                  '4. Check they are within reachable height (60-100px above platform)\n' +
+                  '5. Confirm they are solid obstacles for enemies');
+        }
+
+        function toggleCheck(element) {
+            element.classList.toggle('checked');
+            if (element.classList.contains('checked')) {
+                element.textContent = element.textContent.replace('☐', '☑');
+            } else {
+                element.textContent = element.textContent.replace('☑', '☐');
+            }
+        }
+
+        // Initialize
+        generateLevel(1);
+        draw();
+        updateStatus();
+    </script>
+</body>
+</html>

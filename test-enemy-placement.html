@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enemy Placement Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        h1 {
+            color: #790ECB;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+            border-left: 4px solid #790ECB;
+        }
+        .pass {
+            color: #00ff00;
+            font-weight: bold;
+        }
+        .fail {
+            color: #ff4444;
+            font-weight: bold;
+        }
+        .info {
+            color: #00FFFF;
+        }
+        pre {
+            background-color: #1a1a1a;
+            padding: 10px;
+            border-radius: 3px;
+            overflow-x: auto;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Enemy Placement Test Suite</h1>
+    <p>Testing difficulty-based enemy placement for Super Kiro World</p>
+    
+    <button onclick="runAllTests()">Run All Tests</button>
+    <button onclick="visualizeEnemyPlacement()">Visualize Enemy Placement</button>
+    
+    <div id="results"></div>
+    <div id="visualization"></div>
+
+    <script>
+        // Mock level generator with enemy placement logic
+        const levelGenerator = {
+            currentDifficulty: 1,
+            
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                // Starting platform
+                platforms.push({ x: 0, y: 550, width: 400, height: 50 });
+                
+                // Generate 10 platforms for testing
+                let currentX = 400;
+                for (let i = 0; i < 10; i++) {
+                    const gap = 100 + Math.random() * 100;
+                    currentX += gap;
+                    
+                    const y = 300 + Math.random() * 250;
+                    const width = 150 + Math.random() * 150;
+                    const height = i === 9 ? 50 : 20;
+                    
+                    platforms.push({ x: currentX, y: y, width: width, height: height });
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            calculateEnemyCount(difficulty) {
+                const baseEnemyCount = 3;
+                const enemiesPerDifficulty = 2;
+                return baseEnemyCount + (difficulty - 1) * enemiesPerDifficulty;
+            },
+            
+            placeEnemies(platforms, difficulty) {
+                const enemies = [];
+                const enemyCount = this.calculateEnemyCount(difficulty);
+                
+                // Skip the first platform (starting platform)
+                const availablePlatforms = platforms.slice(1);
+                
+                // Don't place enemies on the last platform (near goal)
+                if (availablePlatforms.length > 1) {
+                    availablePlatforms.pop();
+                }
+                
+                if (availablePlatforms.length === 0) {
+                    return enemies;
+                }
+                
+                // Place enemies on algorithmically selected platforms
+                for (let i = 0; i < enemyCount; i++) {
+                    const platformIndex = Math.floor((i / enemyCount) * availablePlatforms.length);
+                    const platform = availablePlatforms[platformIndex];
+                    
+                    if (!platform) continue;
+                    
+                    const enemyWidth = 30;
+                    const enemyHeight = 30;
+                    
+                    const margin = 50;
+                    const minX = platform.x + margin;
+                    const maxX = platform.x + platform.width - margin - enemyWidth;
+                    
+                    if (maxX <= minX) {
+                        const enemyX = platform.x + (platform.width - enemyWidth) / 2;
+                        const enemyY = platform.y - enemyHeight;
+                        
+                        const patrolLeft = platform.x + 10;
+                        const patrolRight = platform.x + platform.width - 10;
+                        
+                        enemies.push({
+                            x: enemyX,
+                            y: enemyY,
+                            width: enemyWidth,
+                            height: enemyHeight,
+                            velocityX: 2,
+                            patrolLeft: patrolLeft,
+                            patrolRight: patrolRight,
+                            active: true
+                        });
+                    } else {
+                        const enemyX = minX + Math.random() * (maxX - minX);
+                        const enemyY = platform.y - enemyHeight;
+                        
+                        const patrolLeft = platform.x + 20;
+                        const patrolRight = platform.x + platform.width - 20;
+                        
+                        enemies.push({
+                            x: enemyX,
+                            y: enemyY,
+                            width: enemyWidth,
+                            height: enemyHeight,
+                            velocityX: 2,
+                            patrolLeft: patrolLeft,
+                            patrolRight: patrolRight,
+                            active: true
+                        });
+                    }
+                }
+                
+                return enemies;
+            }
+        };
+
+        function runAllTests() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<h2>Test Results</h2>';
+            
+            let allPassed = true;
+            
+            // Test 1: Enemy count scales with difficulty
+            resultsDiv.innerHTML += testEnemyCountScaling();
+            
+            // Test 2: Enemies placed on platforms (not in air)
+            const test2Result = testEnemiesOnPlatforms();
+            resultsDiv.innerHTML += test2Result.html;
+            allPassed = allPassed && test2Result.passed;
+            
+            // Test 3: Enemies don't spawn inside solid geometry
+            const test3Result = testNoGeometryCollision();
+            resultsDiv.innerHTML += test3Result.html;
+            allPassed = allPassed && test3Result.passed;
+            
+            // Test 4: Enemies have valid patrol boundaries
+            const test4Result = testValidPatrolBoundaries();
+            resultsDiv.innerHTML += test4Result.html;
+            allPassed = allPassed && test4Result.passed;
+            
+            // Test 5: No enemies on starting platform
+            const test5Result = testNoEnemiesOnStart();
+            resultsDiv.innerHTML += test5Result.html;
+            allPassed = allPassed && test5Result.passed;
+            
+            // Summary
+            resultsDiv.innerHTML += `
+                <div class="test-section">
+                    <h3>Summary</h3>
+                    <p class="${allPassed ? 'pass' : 'fail'}">
+                        ${allPassed ? '✓ All tests passed!' : '✗ Some tests failed'}
+                    </p>
+                </div>
+            `;
+        }
+
+        function testEnemyCountScaling() {
+            let html = '<div class="test-section"><h3>Test 1: Enemy Count Scales with Difficulty</h3>';
+            
+            const testCases = [
+                { difficulty: 1, expected: 3 },
+                { difficulty: 2, expected: 5 },
+                { difficulty: 3, expected: 7 },
+                { difficulty: 5, expected: 11 },
+                { difficulty: 10, expected: 21 }
+            ];
+            
+            let allPassed = true;
+            testCases.forEach(test => {
+                const actual = levelGenerator.calculateEnemyCount(test.difficulty);
+                const passed = actual === test.expected;
+                allPassed = allPassed && passed;
+                
+                html += `<p class="${passed ? 'pass' : 'fail'}">
+                    Difficulty ${test.difficulty}: Expected ${test.expected}, Got ${actual} 
+                    ${passed ? '✓' : '✗'}
+                </p>`;
+            });
+            
+            html += `<p><strong>Result: ${allPassed ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'}</strong></p>`;
+            html += '</div>';
+            
+            return html;
+        }
+
+        function testEnemiesOnPlatforms() {
+            let html = '<div class="test-section"><h3>Test 2: Enemies Placed On Platforms</h3>';
+            
+            const platforms = levelGenerator.generatePlatforms(3);
+            const enemies = levelGenerator.placeEnemies(platforms, 3);
+            
+            let allOnPlatforms = true;
+            let details = '';
+            
+            enemies.forEach((enemy, index) => {
+                // Check if enemy is positioned on top of a platform
+                const enemyBottom = enemy.y + enemy.height;
+                
+                let onPlatform = false;
+                for (const platform of platforms) {
+                    // Enemy should be on top of platform (enemy bottom = platform top)
+                    if (Math.abs(enemyBottom - platform.y) < 1 && 
+                        enemy.x >= platform.x - 50 && 
+                        enemy.x <= platform.x + platform.width + 50) {
+                        onPlatform = true;
+                        break;
+                    }
+                }
+                
+                if (!onPlatform) {
+                    allOnPlatforms = false;
+                    details += `<p class="fail">Enemy ${index} not on platform: y=${enemy.y}</p>`;
+                }
+            });
+            
+            html += `<p>Generated ${enemies.length} enemies on ${platforms.length} platforms</p>`;
+            html += details;
+            html += `<p><strong>Result: ${allOnPlatforms ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'}</strong></p>`;
+            html += '</div>';
+            
+            return { html, passed: allOnPlatforms };
+        }
+
+        function testNoGeometryCollision() {
+            let html = '<div class="test-section"><h3>Test 3: No Enemies Inside Solid Geometry</h3>';
+            
+            const platforms = levelGenerator.generatePlatforms(5);
+            const enemies = levelGenerator.placeEnemies(platforms, 5);
+            
+            let noCollisions = true;
+            let details = '';
+            
+            enemies.forEach((enemy, index) => {
+                for (const platform of platforms) {
+                    // Check if enemy overlaps with platform interior
+                    const overlapX = enemy.x < platform.x + platform.width && 
+                                    enemy.x + enemy.width > platform.x;
+                    const overlapY = enemy.y < platform.y + platform.height && 
+                                    enemy.y + enemy.height > platform.y;
+                    
+                    // Enemy should be ON TOP, not inside
+                    if (overlapX && overlapY) {
+                        // Check if it's just sitting on top (acceptable)
+                        const enemyBottom = enemy.y + enemy.height;
+                        const isOnTop = Math.abs(enemyBottom - platform.y) < 1;
+                        
+                        if (!isOnTop) {
+                            noCollisions = false;
+                            details += `<p class="fail">Enemy ${index} inside platform at (${enemy.x}, ${enemy.y})</p>`;
+                        }
+                    }
+                }
+            });
+            
+            html += `<p>Checked ${enemies.length} enemies against ${platforms.length} platforms</p>`;
+            html += details || '<p class="info">No geometry collisions detected</p>';
+            html += `<p><strong>Result: ${noCollisions ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'}</strong></p>`;
+            html += '</div>';
+            
+            return { html, passed: noCollisions };
+        }
+
+        function testValidPatrolBoundaries() {
+            let html = '<div class="test-section"><h3>Test 4: Valid Patrol Boundaries</h3>';
+            
+            const platforms = levelGenerator.generatePlatforms(4);
+            const enemies = levelGenerator.placeEnemies(platforms, 4);
+            
+            let allValid = true;
+            let details = '';
+            
+            enemies.forEach((enemy, index) => {
+                // Patrol boundaries should be valid
+                if (enemy.patrolLeft >= enemy.patrolRight) {
+                    allValid = false;
+                    details += `<p class="fail">Enemy ${index} has invalid patrol: left=${enemy.patrolLeft}, right=${enemy.patrolRight}</p>`;
+                }
+                
+                // Enemy should start within patrol boundaries
+                if (enemy.x < enemy.patrolLeft || enemy.x + enemy.width > enemy.patrolRight) {
+                    allValid = false;
+                    details += `<p class="fail">Enemy ${index} starts outside patrol boundaries</p>`;
+                }
+            });
+            
+            html += `<p>Validated ${enemies.length} enemy patrol boundaries</p>`;
+            html += details || '<p class="info">All patrol boundaries valid</p>';
+            html += `<p><strong>Result: ${allValid ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'}</strong></p>`;
+            html += '</div>';
+            
+            return { html, passed: allValid };
+        }
+
+        function testNoEnemiesOnStart() {
+            let html = '<div class="test-section"><h3>Test 5: No Enemies On Starting Platform</h3>';
+            
+            const platforms = levelGenerator.generatePlatforms(3);
+            const enemies = levelGenerator.placeEnemies(platforms, 3);
+            
+            const startPlatform = platforms[0];
+            let enemiesOnStart = 0;
+            
+            enemies.forEach(enemy => {
+                // Check if enemy is on starting platform
+                const enemyBottom = enemy.y + enemy.height;
+                if (Math.abs(enemyBottom - startPlatform.y) < 1 && 
+                    enemy.x >= startPlatform.x && 
+                    enemy.x <= startPlatform.x + startPlatform.width) {
+                    enemiesOnStart++;
+                }
+            });
+            
+            const passed = enemiesOnStart === 0;
+            html += `<p>Starting platform: x=${startPlatform.x}, width=${startPlatform.width}</p>`;
+            html += `<p>Enemies on starting platform: ${enemiesOnStart}</p>`;
+            html += `<p><strong>Result: ${passed ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'}</strong></p>`;
+            html += '</div>';
+            
+            return { html, passed };
+        }
+
+        function visualizeEnemyPlacement() {
+            const vizDiv = document.getElementById('visualization');
+            vizDiv.innerHTML = '<h2>Enemy Placement Visualization</h2>';
+            
+            for (let difficulty = 1; difficulty <= 5; difficulty++) {
+                const platforms = levelGenerator.generatePlatforms(difficulty);
+                const enemies = levelGenerator.placeEnemies(platforms, difficulty);
+                
+                vizDiv.innerHTML += `
+                    <div class="test-section">
+                        <h3>Difficulty ${difficulty}</h3>
+                        <p class="info">Enemy Count: ${enemies.length}</p>
+                        <canvas id="canvas-${difficulty}" width="800" height="400" style="background: #1a1a1a; border: 2px solid #790ECB;"></canvas>
+                    </div>
+                `;
+                
+                // Draw on canvas
+                setTimeout(() => {
+                    const canvas = document.getElementById(`canvas-${difficulty}`);
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Scale factor to fit level in canvas
+                    const scale = 0.2;
+                    
+                    // Draw platforms
+                    ctx.fillStyle = '#4a4a4a';
+                    ctx.strokeStyle = '#790ECB';
+                    platforms.forEach(platform => {
+                        ctx.fillRect(platform.x * scale, 400 - platform.y * scale, 
+                                    platform.width * scale, platform.height * scale);
+                        ctx.strokeRect(platform.x * scale, 400 - platform.y * scale, 
+                                      platform.width * scale, platform.height * scale);
+                    });
+                    
+                    // Draw enemies
+                    ctx.fillStyle = '#FF4444';
+                    ctx.strokeStyle = '#AA0000';
+                    enemies.forEach(enemy => {
+                        ctx.fillRect(enemy.x * scale, 400 - (enemy.y + enemy.height) * scale, 
+                                    enemy.width * scale, enemy.height * scale);
+                        ctx.strokeRect(enemy.x * scale, 400 - (enemy.y + enemy.height) * scale, 
+                                      enemy.width * scale, enemy.height * scale);
+                    });
+                }, 100);
+            }
+        }
+
+        // Run tests on load
+        window.onload = () => {
+            runAllTests();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Box Height Fix Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+        h1 {
+            color: #790ECB;
+            border-bottom: 2px solid #790ECB;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #790ECB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .pass {
+            background: #1a4d1a;
+            border-left: 4px solid #4CAF50;
+        }
+        .fail {
+            background: #4d1a1a;
+            border-left: 4px solid #f44336;
+        }
+        canvas {
+            border: 2px solid #790ECB;
+            background: #87CEEB;
+            display: block;
+            margin: 20px auto;
+        }
+        .info {
+            background: #2a2a4a;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .formula {
+            background: #1a1a2a;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Item Box Height Fix Test - Task 36</h1>
+    
+    <div class="test-section">
+        <h2>Test Overview</h2>
+        <p>This test verifies that item boxes are positioned at the correct height for Large state players to hit them from below.</p>
+        
+        <div class="info">
+            <h3>Formula Used:</h3>
+            <div class="formula">
+                itemBoxY = platformY - (largeStateHeight + minClearance)<br>
+                where:<br>
+                - largeStateHeight = baseHeight * 1.5 = 40 * 1.5 = 60 pixels<br>
+                - minClearance = 15 pixels (comfortable hitting distance)<br>
+                - Total height above platform = 75 pixels
+            </div>
+        </div>
+    </div>
+
+    <canvas id="visualCanvas" width="800" height="600"></canvas>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        // Mock player object with Large state dimensions
+        const player = {
+            baseWidth: 40,
+            baseHeight: 40,
+            state: 'large',
+            getSize() {
+                if (this.state === 'large' || this.state === 'bomb') {
+                    return {
+                        width: this.baseWidth * 1.5,
+                        height: this.baseHeight * 1.5
+                    };
+                }
+                return {
+                    width: this.baseWidth,
+                    height: this.baseHeight
+                };
+            }
+        };
+
+        // Predefined platforms (from game.js)
+        const platforms = [
+            { x: 0, y: 550, width: 400, height: 50 },
+            { x: 500, y: 550, width: 300, height: 50 },
+            { x: 900, y: 550, width: 400, height: 50 },
+            { x: 400, y: 450, width: 150, height: 20 },
+            { x: 650, y: 400, width: 150, height: 20 },
+            { x: 900, y: 350, width: 150, height: 20 },
+            { x: 1150, y: 300, width: 150, height: 20 },
+            { x: 1400, y: 400, width: 200, height: 20 },
+            { x: 1700, y: 500, width: 300, height: 20 },
+            { x: 2100, y: 450, width: 150, height: 20 },
+            { x: 2350, y: 350, width: 150, height: 20 },
+            { x: 2600, y: 550, width: 400, height: 50 }
+        ];
+
+        // Updated item boxes (from game.js after fix)
+        const itemBoxes = [
+            { x: 450, y: 375, width: 30, height: 30, used: false, platformIndex: 3 },
+            { x: 700, y: 325, width: 30, height: 30, used: false, platformIndex: 4 },
+            { x: 1200, y: 225, width: 30, height: 30, used: false, platformIndex: 6 },
+            { x: 1750, y: 425, width: 30, height: 30, used: false, platformIndex: 8 },
+            { x: 2400, y: 275, width: 30, height: 30, used: false, platformIndex: 10 }
+        ];
+
+        const results = [];
+
+        function addResult(name, pass, message) {
+            results.push({ name, pass, message });
+            const div = document.createElement('div');
+            div.className = `test-result ${pass ? 'pass' : 'fail'}`;
+            div.innerHTML = `<strong>${pass ? '✓' : '✗'} ${name}</strong><br>${message}`;
+            document.getElementById('results').appendChild(div);
+        }
+
+        // Test 1: Verify formula is correctly applied
+        function testFormulaApplication() {
+            const largeStateHeight = player.baseHeight * 1.5;
+            const minClearance = 15;
+            const expectedHeightAbovePlatform = largeStateHeight + minClearance;
+
+            let allCorrect = true;
+            const details = [];
+
+            itemBoxes.forEach((box, index) => {
+                const platform = platforms[box.platformIndex];
+                const actualHeightAbove = platform.y - box.y;
+                const isCorrect = actualHeightAbove === expectedHeightAbovePlatform;
+                
+                if (!isCorrect) {
+                    allCorrect = false;
+                }
+
+                details.push(`Box ${index + 1}: ${actualHeightAbove}px above platform (expected ${expectedHeightAbovePlatform}px) - ${isCorrect ? 'PASS' : 'FAIL'}`);
+            });
+
+            addResult(
+                'Formula Application',
+                allCorrect,
+                `All item boxes should be ${expectedHeightAbovePlatform}px above their platforms.<br>${details.join('<br>')}`
+            );
+
+            return allCorrect;
+        }
+
+        // Test 2: Verify Large state player can reach all item boxes
+        function testLargeStateReachability() {
+            const largeSize = player.getSize();
+            let allReachable = true;
+            const details = [];
+
+            itemBoxes.forEach((box, index) => {
+                const platform = platforms[box.platformIndex];
+                
+                // Calculate if Large state player standing on platform can reach the box
+                const playerTopWhenStanding = platform.y - largeSize.height;
+                const boxBottom = box.y + box.height;
+                
+                // Player should be able to reach the box (player's top should be at or above box's bottom)
+                const canReach = playerTopWhenStanding <= boxBottom;
+                
+                if (!canReach) {
+                    allReachable = false;
+                }
+
+                const gap = boxBottom - playerTopWhenStanding;
+                details.push(`Box ${index + 1}: Gap = ${gap}px (${canReach ? 'reachable' : 'TOO HIGH'})`);
+            });
+
+            addResult(
+                'Large State Reachability',
+                allReachable,
+                `Large state player should be able to hit all item boxes from below.<br>${details.join('<br>')}`
+            );
+
+            return allReachable;
+        }
+
+        // Test 3: Verify minimum clearance is comfortable
+        function testComfortableClearance() {
+            const minClearance = 15;
+            let allComfortable = true;
+            const details = [];
+
+            itemBoxes.forEach((box, index) => {
+                const platform = platforms[box.platformIndex];
+                const largeStateHeight = player.baseHeight * 1.5;
+                
+                // Calculate actual clearance
+                const heightAbovePlatform = platform.y - box.y;
+                const actualClearance = heightAbovePlatform - largeStateHeight;
+                
+                // Clearance should be at least minClearance
+                const isComfortable = actualClearance >= minClearance;
+                
+                if (!isComfortable) {
+                    allComfortable = false;
+                }
+
+                details.push(`Box ${index + 1}: Clearance = ${actualClearance}px (min ${minClearance}px) - ${isComfortable ? 'PASS' : 'FAIL'}`);
+            });
+
+            addResult(
+                'Comfortable Clearance',
+                allComfortable,
+                `All item boxes should have at least ${minClearance}px clearance above Large state player.<br>${details.join('<br>')}`
+            );
+
+            return allComfortable;
+        }
+
+        // Test 4: Verify Normal state player can also reach
+        function testNormalStateReachability() {
+            const normalSize = { width: player.baseWidth, height: player.baseHeight };
+            let allReachable = true;
+            const details = [];
+
+            itemBoxes.forEach((box, index) => {
+                const platform = platforms[box.platformIndex];
+                
+                // Calculate if Normal state player standing on platform can reach the box
+                const playerTopWhenStanding = platform.y - normalSize.height;
+                const boxBottom = box.y + box.height;
+                
+                // Player should be able to reach the box
+                const canReach = playerTopWhenStanding <= boxBottom;
+                
+                if (!canReach) {
+                    allReachable = false;
+                }
+
+                const gap = boxBottom - playerTopWhenStanding;
+                details.push(`Box ${index + 1}: Gap = ${gap}px (${canReach ? 'reachable' : 'TOO HIGH'})`);
+            });
+
+            addResult(
+                'Normal State Reachability',
+                allReachable,
+                `Normal state player should also be able to hit all item boxes.<br>${details.join('<br>')}`
+            );
+
+            return allReachable;
+        }
+
+        // Visualization
+        function visualize() {
+            const canvas = document.getElementById('visualCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw a sample scenario
+            const samplePlatform = platforms[6]; // Platform at y: 300
+            const sampleBox = itemBoxes[2]; // Box at y: 225
+            
+            // Scale and offset for visualization
+            const scale = 0.5;
+            const offsetX = 100;
+            const offsetY = 50;
+            
+            // Draw platform
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(
+                (samplePlatform.x - 1000) * scale + offsetX,
+                samplePlatform.y * scale + offsetY,
+                samplePlatform.width * scale,
+                samplePlatform.height * scale
+            );
+            
+            // Draw item box
+            ctx.fillStyle = '#FFD700';
+            ctx.strokeStyle = '#FFA500';
+            ctx.lineWidth = 2;
+            ctx.fillRect(
+                (sampleBox.x - 1000) * scale + offsetX,
+                sampleBox.y * scale + offsetY,
+                sampleBox.width * scale,
+                sampleBox.height * scale
+            );
+            ctx.strokeRect(
+                (sampleBox.x - 1000) * scale + offsetX,
+                sampleBox.y * scale + offsetY,
+                sampleBox.width * scale,
+                sampleBox.height * scale
+            );
+            
+            // Draw Large state player
+            const largeSize = player.getSize();
+            const playerX = (sampleBox.x - 1000) * scale + offsetX;
+            const playerY = (samplePlatform.y - largeSize.height) * scale + offsetY;
+            
+            ctx.fillStyle = '#790ECB';
+            ctx.globalAlpha = 0.7;
+            ctx.fillRect(
+                playerX,
+                playerY,
+                largeSize.width * scale,
+                largeSize.height * scale
+            );
+            ctx.globalAlpha = 1.0;
+            
+            // Draw Normal state player for comparison
+            const normalPlayerX = playerX + 50;
+            const normalPlayerY = (samplePlatform.y - player.baseHeight) * scale + offsetY;
+            
+            ctx.fillStyle = '#4CAF50';
+            ctx.globalAlpha = 0.7;
+            ctx.fillRect(
+                normalPlayerX,
+                normalPlayerY,
+                player.baseWidth * scale,
+                player.baseHeight * scale
+            );
+            ctx.globalAlpha = 1.0;
+            
+            // Draw measurement lines
+            ctx.strokeStyle = '#FF0000';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            
+            // Height measurement
+            const measureX = playerX + (largeSize.width * scale) + 10;
+            ctx.beginPath();
+            ctx.moveTo(measureX, playerY);
+            ctx.lineTo(measureX, sampleBox.y * scale + offsetY + (sampleBox.height * scale));
+            ctx.stroke();
+            
+            // Labels
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '14px Arial';
+            ctx.fillText('Large State Player', playerX - 20, playerY - 10);
+            ctx.fillText('Normal State Player', normalPlayerX - 20, normalPlayerY - 10);
+            ctx.fillText('Item Box', (sampleBox.x - 1000) * scale + offsetX - 20, sampleBox.y * scale + offsetY - 10);
+            ctx.fillText('Platform', (samplePlatform.x - 1000) * scale + offsetX, samplePlatform.y * scale + offsetY + 20);
+            
+            // Measurement label
+            const gap = (sampleBox.y + sampleBox.height) - (samplePlatform.y - largeSize.height);
+            ctx.fillText(`Gap: ${gap}px`, measureX + 5, (playerY + sampleBox.y * scale + offsetY) / 2);
+            
+            ctx.setLineDash([]);
+        }
+
+        // Run all tests
+        testFormulaApplication();
+        testLargeStateReachability();
+        testComfortableClearance();
+        testNormalStateReachability();
+        visualize();
+
+        // Summary
+        const passCount = results.filter(r => r.pass).length;
+        const totalCount = results.length;
+        
+        const summaryDiv = document.createElement('div');
+        summaryDiv.className = 'info';
+        summaryDiv.innerHTML = `<h3>Summary: ${passCount}/${totalCount} tests passed</h3>`;
+        document.getElementById('results').appendChild(summaryDiv);
+    </script>
+</body>
+</html>

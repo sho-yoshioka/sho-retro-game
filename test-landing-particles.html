@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Landing Particle Fix Test - Super Kiro World</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #790ECB;
+            margin-bottom: 10px;
+        }
+        
+        .description {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #790ECB;
+        }
+        
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .test-section h2 {
+            color: #790ECB;
+            margin-top: 0;
+        }
+        
+        canvas {
+            border: 2px solid #790ECB;
+            display: block;
+            margin: 20px auto;
+            background: #000;
+        }
+        
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #9a3de8;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 15px;
+            background: #333;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
+        
+        .status.pass {
+            background: #1a4d1a;
+            border: 2px solid #2d8b2d;
+        }
+        
+        .status.fail {
+            background: #4d1a1a;
+            border: 2px solid #8b2d2d;
+        }
+        
+        .particle-count {
+            font-size: 18px;
+            font-weight: bold;
+            color: #790ECB;
+        }
+        
+        .instructions {
+            background: #333;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
+        
+        .instructions ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin: 8px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Landing Particle Fix Test</h1>
+        
+        <div class="description">
+            <strong>Task 35:</strong> Fix landing particle effects to only trigger on landing
+            <br><br>
+            <strong>Requirements:</strong>
+            <ul>
+                <li>16.1: Generate explosion particles only when transitioning from airborne to grounded</li>
+                <li>16.2: Suppress explosion particles when player remains grounded</li>
+                <li>16.3: Suppress explosion particles when player remains airborne</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h2>Visual Test</h2>
+            <canvas id="testCanvas" width="800" height="400"></canvas>
+            
+            <div class="controls">
+                <button onclick="testLanding()">Test Landing</button>
+                <button onclick="testStanding()">Test Standing</button>
+                <button onclick="testAirborne()">Test Airborne</button>
+                <button onclick="resetTest()">Reset</button>
+            </div>
+            
+            <div class="status" id="status">
+                <div>Particle Count: <span class="particle-count" id="particleCount">0</span></div>
+                <div id="testResult"></div>
+            </div>
+            
+            <div class="instructions">
+                <strong>Test Instructions:</strong>
+                <ul>
+                    <li><strong>Test Landing:</strong> Simulates player landing on platform. Should generate particles ONCE.</li>
+                    <li><strong>Test Standing:</strong> Simulates player standing on platform for multiple frames. Should NOT generate particles.</li>
+                    <li><strong>Test Airborne:</strong> Simulates player in air for multiple frames. Should NOT generate particles.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Simplified particle system for testing
+        const particles = [];
+        let particleCreationCount = 0;
+        
+        // Simplified player for testing
+        const testPlayer = {
+            x: 100,
+            y: 100,
+            width: 40,
+            height: 40,
+            isGrounded: false,
+            wasGrounded: false,
+            velocityY: 0
+        };
+        
+        const testPlatform = {
+            x: 50,
+            y: 300,
+            width: 200,
+            height: 20
+        };
+        
+        function createExplosionParticles(x, y, count) {
+            particleCreationCount++;
+            
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count;
+                const speed = 2 + Math.random() * 3;
+                
+                particles.push({
+                    x: x,
+                    y: y,
+                    velocityX: Math.cos(angle) * speed,
+                    velocityY: Math.sin(angle) * speed,
+                    lifetime: 0,
+                    maxLifetime: 1.0,
+                    color: '#FFD700',
+                    size: 3,
+                    opacity: 1
+                });
+            }
+            
+            updateParticleCount();
+        }
+        
+        function updateParticles(deltaTime) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const particle = particles[i];
+                
+                particle.lifetime += deltaTime;
+                particle.x += particle.velocityX;
+                particle.y += particle.velocityY;
+                particle.velocityY += 0.2; // Gravity
+                particle.opacity = 1 - (particle.lifetime / particle.maxLifetime);
+                
+                if (particle.lifetime >= particle.maxLifetime) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+        
+        function renderParticles() {
+            particles.forEach(particle => {
+                ctx.save();
+                ctx.globalAlpha = particle.opacity;
+                ctx.fillStyle = particle.color;
+                ctx.beginPath();
+                ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+        
+        function updateParticleCount() {
+            document.getElementById('particleCount').textContent = particleCreationCount;
+        }
+        
+        function draw() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw platform
+            ctx.fillStyle = '#555';
+            ctx.fillRect(testPlatform.x, testPlatform.y, testPlatform.width, testPlatform.height);
+            
+            // Draw player
+            ctx.fillStyle = testPlayer.isGrounded ? '#790ECB' : '#9a3de8';
+            ctx.fillRect(testPlayer.x, testPlayer.y, testPlayer.width, testPlayer.height);
+            
+            // Draw state indicators
+            ctx.fillStyle = '#fff';
+            ctx.font = '14px monospace';
+            ctx.fillText(`isGrounded: ${testPlayer.isGrounded}`, 10, 20);
+            ctx.fillText(`wasGrounded: ${testPlayer.wasGrounded}`, 10, 40);
+            ctx.fillText(`Particle Creations: ${particleCreationCount}`, 10, 60);
+            
+            renderParticles();
+        }
+        
+        function simulateFrame() {
+            // Track previous grounded state
+            testPlayer.wasGrounded = testPlayer.isGrounded;
+            
+            // Check if player is on platform
+            const playerBottom = testPlayer.y + testPlayer.height;
+            const onPlatform = testPlayer.x + testPlayer.width > testPlatform.x &&
+                              testPlayer.x < testPlatform.x + testPlatform.width &&
+                              playerBottom >= testPlatform.y &&
+                              playerBottom <= testPlatform.y + 10;
+            
+            testPlayer.isGrounded = onPlatform;
+            
+            // Generate landing particles only on transition from airborne to grounded
+            if (testPlayer.isGrounded && !testPlayer.wasGrounded) {
+                const explosionX = testPlayer.x + testPlayer.width / 2;
+                const explosionY = testPlayer.y + testPlayer.height;
+                createExplosionParticles(explosionX, explosionY, 8);
+            }
+            
+            updateParticles(0.016);
+            draw();
+        }
+        
+        function testLanding() {
+            resetTest();
+            
+            // Simulate landing: airborne -> grounded
+            testPlayer.y = 200; // In air
+            testPlayer.isGrounded = false;
+            testPlayer.wasGrounded = false;
+            draw();
+            
+            setTimeout(() => {
+                // Frame 1: Still airborne
+                simulateFrame();
+                
+                setTimeout(() => {
+                    // Frame 2: Land on platform
+                    testPlayer.y = testPlatform.y - testPlayer.height;
+                    simulateFrame();
+                    
+                    setTimeout(() => {
+                        // Frame 3-5: Stay on platform
+                        simulateFrame();
+                        simulateFrame();
+                        simulateFrame();
+                        
+                        // Check result
+                        const status = document.getElementById('status');
+                        const result = document.getElementById('testResult');
+                        
+                        if (particleCreationCount === 1) {
+                            status.className = 'status pass';
+                            result.textContent = '✅ PASS: Particles generated exactly once on landing';
+                        } else {
+                            status.className = 'status fail';
+                            result.textContent = `❌ FAIL: Expected 1 particle creation, got ${particleCreationCount}`;
+                        }
+                    }, 100);
+                }, 100);
+            }, 100);
+        }
+        
+        function testStanding() {
+            resetTest();
+            
+            // Simulate standing: already grounded, stay grounded
+            testPlayer.y = testPlatform.y - testPlayer.height;
+            testPlayer.isGrounded = true;
+            testPlayer.wasGrounded = true;
+            draw();
+            
+            setTimeout(() => {
+                // Simulate 10 frames of standing
+                for (let i = 0; i < 10; i++) {
+                    simulateFrame();
+                }
+                
+                // Check result
+                const status = document.getElementById('status');
+                const result = document.getElementById('testResult');
+                
+                if (particleCreationCount === 0) {
+                    status.className = 'status pass';
+                    result.textContent = '✅ PASS: No particles generated while standing';
+                } else {
+                    status.className = 'status fail';
+                    result.textContent = `❌ FAIL: Expected 0 particle creations, got ${particleCreationCount}`;
+                }
+            }, 100);
+        }
+        
+        function testAirborne() {
+            resetTest();
+            
+            // Simulate airborne: not grounded, stay not grounded
+            testPlayer.y = 100;
+            testPlayer.isGrounded = false;
+            testPlayer.wasGrounded = false;
+            draw();
+            
+            setTimeout(() => {
+                // Simulate 10 frames of being airborne
+                for (let i = 0; i < 10; i++) {
+                    testPlayer.y += 2; // Falling
+                    simulateFrame();
+                }
+                
+                // Check result
+                const status = document.getElementById('status');
+                const result = document.getElementById('testResult');
+                
+                if (particleCreationCount === 0) {
+                    status.className = 'status pass';
+                    result.textContent = '✅ PASS: No particles generated while airborne';
+                } else {
+                    status.className = 'status fail';
+                    result.textContent = `❌ FAIL: Expected 0 particle creations, got ${particleCreationCount}`;
+                }
+            }, 100);
+        }
+        
+        function resetTest() {
+            particles.length = 0;
+            particleCreationCount = 0;
+            testPlayer.y = 100;
+            testPlayer.isGrounded = false;
+            testPlayer.wasGrounded = false;
+            
+            const status = document.getElementById('status');
+            status.className = 'status';
+            document.getElementById('testResult').textContent = '';
+            updateParticleCount();
+            draw();
+        }
+        
+        // Animation loop for particle updates
+        function animate() {
+            updateParticles(0.016);
+            draw();
+            requestAnimationFrame(animate);
+        }
+        
+        // Initial draw
+        resetTest();
+        animate();
+    </script>
+</body>
+</html>

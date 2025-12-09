@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Generation Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            margin: 0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #5a0a9a;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #790ECB;
+        }
+        .stat-label {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #790ECB;
+        }
+        canvas {
+            border: 2px solid #790ECB;
+            margin: 10px 0;
+            display: block;
+            width: 100%;
+            background-color: #0a0a0a;
+            border-radius: 8px;
+        }
+        .legend {
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .legend-item {
+            display: inline-block;
+            margin-right: 20px;
+            margin-bottom: 10px;
+        }
+        .legend-color {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            vertical-align: middle;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Platform Generation Demo - Difficulty Scaling</h1>
+        
+        <div class="controls">
+            <h3>Select Difficulty Level</h3>
+            <button onclick="generateAndDisplay(1)">Difficulty 1 (Easy)</button>
+            <button onclick="generateAndDisplay(3)">Difficulty 3</button>
+            <button onclick="generateAndDisplay(5)">Difficulty 5</button>
+            <button onclick="generateAndDisplay(7)">Difficulty 7</button>
+            <button onclick="generateAndDisplay(10)">Difficulty 10 (Hard)</button>
+            <button onclick="generateAndDisplay(15)">Difficulty 15 (Extreme)</button>
+        </div>
+        
+        <div class="stats" id="stats"></div>
+        
+        <canvas id="canvas" width="1400" height="500"></canvas>
+        
+        <div class="legend">
+            <h3>Legend</h3>
+            <div class="legend-item">
+                <span class="legend-color" style="background-color: #4CAF50;"></span>
+                <span>Starting Platform</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background-color: #790ECB;"></span>
+                <span>Regular Platforms</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background-color: #2196F3;"></span>
+                <span>Goal Platform</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background-color: rgba(255, 255, 255, 0.2);"></span>
+                <span>Gaps (with distance in pixels)</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const levelGenerator = {
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                platforms.push({
+                    x: 0,
+                    y: 550,
+                    width: 400,
+                    height: 50
+                });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: y,
+                        width: width,
+                        height: height
+                    });
+                    
+                    currentX += width;
+                }
+                
+                return platforms;
+            }
+        };
+
+        function calculateStats(platforms) {
+            const gaps = [];
+            for (let i = 1; i < platforms.length; i++) {
+                const gap = platforms[i].x - (platforms[i-1].x + platforms[i-1].width);
+                gaps.push(gap);
+            }
+            
+            return {
+                platformCount: platforms.length,
+                minGap: Math.min(...gaps),
+                maxGap: Math.max(...gaps),
+                avgGap: gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length,
+                totalLength: platforms[platforms.length - 1].x + platforms[platforms.length - 1].width
+            };
+        }
+
+        function displayStats(difficulty, stats) {
+            const statsDiv = document.getElementById('stats');
+            statsDiv.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Difficulty Level</div>
+                    <div class="stat-value">${difficulty}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Platform Count</div>
+                    <div class="stat-value">${stats.platformCount}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Min Gap</div>
+                    <div class="stat-value">${stats.minGap.toFixed(0)}px</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Avg Gap</div>
+                    <div class="stat-value">${stats.avgGap.toFixed(0)}px</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Max Gap</div>
+                    <div class="stat-value">${stats.maxGap.toFixed(0)}px</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Level Length</div>
+                    <div class="stat-value">${(stats.totalLength / 1000).toFixed(1)}k</div>
+                </div>
+            `;
+        }
+
+        function drawPlatforms(platforms) {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const maxX = platforms[platforms.length - 1].x + platforms[platforms.length - 1].width;
+            const scale = Math.min(1, (canvas.width - 40) / maxX);
+            const offsetX = 20;
+            const offsetY = 50;
+            
+            platforms.forEach((platform, index) => {
+                const x = platform.x * scale + offsetX;
+                const y = canvas.height - offsetY - (600 - platform.y) * 0.7;
+                const width = platform.width * scale;
+                const height = platform.height * 0.7;
+                
+                // Draw platform
+                if (index === 0) {
+                    ctx.fillStyle = '#4CAF50'; // Green for start
+                } else if (index === platforms.length - 1) {
+                    ctx.fillStyle = '#2196F3'; // Blue for goal
+                } else {
+                    ctx.fillStyle = '#790ECB'; // Purple for regular
+                }
+                ctx.fillRect(x, y, width, height);
+                
+                // Draw gap visualization
+                if (index > 0) {
+                    const prevPlatform = platforms[index - 1];
+                    const gap = platform.x - (prevPlatform.x + prevPlatform.width);
+                    const gapX = (prevPlatform.x + prevPlatform.width) * scale + offsetX;
+                    const gapWidth = gap * scale;
+                    
+                    // Draw gap area
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                    ctx.fillRect(gapX, y, gapWidth, height);
+                    
+                    // Draw gap distance text
+                    if (gapWidth > 30) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = '12px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(gap.toFixed(0), gapX + gapWidth / 2, y - 5);
+                    }
+                }
+                
+                // Draw platform outline
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x, y, width, height);
+            });
+            
+            // Draw max jump distance indicator
+            ctx.strokeStyle = '#ff4444';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            const maxJumpWidth = 280 * scale;
+            ctx.strokeRect(offsetX, 20, maxJumpWidth, 20);
+            ctx.fillStyle = '#ff4444';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText('Max Jump Distance: 280px', offsetX + 5, 35);
+            ctx.setLineDash([]);
+        }
+
+        function generateAndDisplay(difficulty) {
+            const platforms = levelGenerator.generatePlatforms(difficulty);
+            const stats = calculateStats(platforms);
+            displayStats(difficulty, stats);
+            drawPlatforms(platforms);
+        }
+
+        // Generate initial level
+        generateAndDisplay(1);
+    </script>
+</body>
+</html>

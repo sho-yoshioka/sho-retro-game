@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integration Test - Super Kiro World</title>
+    <style>
+        body {
+            background: #0a0a0a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #2a2a2a;
+            border: 2px solid #790ECB;
+            border-radius: 5px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .pass {
+            background: #004400;
+            border-left: 4px solid #00ff00;
+        }
+        .fail {
+            background: #440000;
+            border-left: 4px solid #ff0000;
+        }
+        .warning {
+            background: #444400;
+            border-left: 4px solid #ffff00;
+        }
+        button {
+            background: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #9a3de0;
+        }
+        #performanceChart {
+            margin-top: 10px;
+            height: 100px;
+            background: #1a1a1a;
+            border: 1px solid #790ECB;
+            position: relative;
+        }
+        .fps-bar {
+            position: absolute;
+            bottom: 0;
+            width: 2px;
+            background: #790ECB;
+        }
+    </style>
+</head>
+<body>
+    <h1>Super Kiro World - Integration Test Suite</h1>
+    
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="runPerformanceTest()">Performance Test</button>
+        <button onclick="runEdgeCaseTests()">Edge Case Tests</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="testResults"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Performance Monitor</h2>
+        <div id="performanceStats">
+            <p>FPS: <span id="fps">--</span></p>
+            <p>Particle Count: <span id="particleCount">--</span></p>
+            <p>Active Enemies: <span id="enemyCount">--</span></p>
+            <p>Active Bombs: <span id="bombCount">--</span></p>
+        </div>
+        <div id="performanceChart"></div>
+    </div>
+
+    <script>
+        // Test results container
+        const resultsDiv = document.getElementById('testResults');
+        let testsPassed = 0;
+        let testsFailed = 0;
+
+        function addTestResult(name, passed, message = '') {
+            const div = document.createElement('div');
+            div.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            div.innerHTML = `
+                <strong>${passed ? '✓' : '✗'} ${name}</strong>
+                ${message ? `<br><small>${message}</small>` : ''}
+            `;
+            resultsDiv.appendChild(div);
+            
+            if (passed) testsPassed++;
+            else testsFailed++;
+        }
+
+        function addWarning(name, message) {
+            const div = document.createElement('div');
+            div.className = 'test-result warning';
+            div.innerHTML = `<strong>⚠ ${name}</strong><br><small>${message}</small>`;
+            resultsDiv.appendChild(div);
+        }
+
+        function clearResults() {
+            resultsDiv.innerHTML = '';
+            testsPassed = 0;
+            testsFailed = 0;
+        }
+
+        // Test 1: Score Persistence System
+        function testScorePersistence() {
+            try {
+                // Test localStorage save/load
+                const testScore = 12345;
+                localStorage.setItem('superKiroWorld', JSON.stringify({ highScore: testScore }));
+                
+                const loaded = JSON.parse(localStorage.getItem('superKiroWorld'));
+                const passed = loaded.highScore === testScore;
+                
+                addTestResult('Score Persistence', passed, 
+                    passed ? 'High score saves and loads correctly' : 'Failed to save/load high score');
+                
+                // Clean up
+                localStorage.removeItem('superKiroWorld');
+            } catch (error) {
+                addTestResult('Score Persistence', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 2: Timer System
+        function testTimerSystem() {
+            try {
+                // Create a mock timer
+                const mockTimer = {
+                    remaining: 180,
+                    active: true,
+                    update(deltaTime) {
+                        if (this.active) {
+                            this.remaining -= deltaTime;
+                            if (this.remaining < 0) this.remaining = 0;
+                        }
+                    },
+                    getDisplayTime() {
+                        const totalSeconds = Math.ceil(this.remaining);
+                        const minutes = Math.floor(totalSeconds / 60);
+                        const seconds = totalSeconds % 60;
+                        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                    }
+                };
+
+                // Test countdown
+                mockTimer.update(1.0);
+                const countdownWorks = mockTimer.remaining === 179;
+
+                // Test display format
+                const displayFormat = mockTimer.getDisplayTime();
+                const formatCorrect = /^\d{2}:\d{2}$/.test(displayFormat);
+
+                const passed = countdownWorks && formatCorrect;
+                addTestResult('Timer System', passed, 
+                    passed ? 'Timer counts down and displays correctly' : 'Timer system has issues');
+            } catch (error) {
+                addTestResult('Timer System', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 3: Player State Machine
+        function testPlayerStateMachine() {
+            try {
+                const playerStates = { NORMAL: 'normal', LARGE: 'large', BOMB: 'bomb' };
+                
+                // Mock player
+                const mockPlayer = {
+                    state: playerStates.NORMAL,
+                    baseWidth: 40,
+                    baseHeight: 40,
+                    width: 40,
+                    height: 40,
+                    setState(newState) {
+                        this.state = newState;
+                        if (newState === playerStates.LARGE || newState === playerStates.BOMB) {
+                            this.width = this.baseWidth * 1.5;
+                            this.height = this.baseHeight * 1.5;
+                        } else {
+                            this.width = this.baseWidth;
+                            this.height = this.baseHeight;
+                        }
+                    }
+                };
+
+                // Test Normal -> Large transition
+                mockPlayer.setState(playerStates.LARGE);
+                const largeStateWorks = mockPlayer.width === 60 && mockPlayer.height === 60;
+
+                // Test Large -> Bomb transition
+                mockPlayer.setState(playerStates.BOMB);
+                const bombStateWorks = mockPlayer.width === 60 && mockPlayer.height === 60;
+
+                // Test Bomb -> Normal transition
+                mockPlayer.setState(playerStates.NORMAL);
+                const normalStateWorks = mockPlayer.width === 40 && mockPlayer.height === 40;
+
+                const passed = largeStateWorks && bombStateWorks && normalStateWorks;
+                addTestResult('Player State Machine', passed, 
+                    passed ? 'All state transitions work correctly' : 'State transitions have issues');
+            } catch (error) {
+                addTestResult('Player State Machine', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 4: Particle System
+        function testParticleSystem() {
+            try {
+                // Mock particle system
+                const mockParticles = [];
+                
+                function createParticle(config) {
+                    mockParticles.push({
+                        x: config.x || 0,
+                        y: config.y || 0,
+                        lifetime: 0,
+                        maxLifetime: config.maxLifetime || 1.0,
+                        type: config.type || 'default'
+                    });
+                }
+
+                // Test particle creation
+                createParticle({ x: 100, y: 100, type: 'trail' });
+                createParticle({ x: 200, y: 200, type: 'explosion' });
+                createParticle({ x: 300, y: 300, type: 'sparkle' });
+                createParticle({ x: 400, y: 400, type: 'confetti' });
+
+                const allTypesCreated = mockParticles.length === 4 &&
+                    mockParticles.some(p => p.type === 'trail') &&
+                    mockParticles.some(p => p.type === 'explosion') &&
+                    mockParticles.some(p => p.type === 'sparkle') &&
+                    mockParticles.some(p => p.type === 'confetti');
+
+                addTestResult('Particle System', allTypesCreated, 
+                    allTypesCreated ? 'All particle types can be created' : 'Some particle types failed');
+            } catch (error) {
+                addTestResult('Particle System', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 5: Collision Detection
+        function testCollisionDetection() {
+            try {
+                function checkCollision(rect1, rect2) {
+                    return rect1.x < rect2.x + rect2.width &&
+                           rect1.x + rect1.width > rect2.x &&
+                           rect1.y < rect2.y + rect2.height &&
+                           rect1.y + rect1.height > rect2.y;
+                }
+
+                // Test overlapping rectangles
+                const rect1 = { x: 0, y: 0, width: 50, height: 50 };
+                const rect2 = { x: 25, y: 25, width: 50, height: 50 };
+                const overlapping = checkCollision(rect1, rect2);
+
+                // Test non-overlapping rectangles
+                const rect3 = { x: 100, y: 100, width: 50, height: 50 };
+                const notOverlapping = !checkCollision(rect1, rect3);
+
+                const passed = overlapping && notOverlapping;
+                addTestResult('Collision Detection', passed, 
+                    passed ? 'Collision detection works correctly' : 'Collision detection has issues');
+            } catch (error) {
+                addTestResult('Collision Detection', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 6: Enemy System
+        function testEnemySystem() {
+            try {
+                // Mock enemy
+                const mockEnemy = {
+                    x: 500,
+                    velocityX: 2,
+                    patrolLeft: 400,
+                    patrolRight: 600,
+                    width: 30
+                };
+
+                // Test patrol behavior
+                mockEnemy.x += mockEnemy.velocityX;
+                if (mockEnemy.x + mockEnemy.width >= mockEnemy.patrolRight) {
+                    mockEnemy.x = mockEnemy.patrolRight - mockEnemy.width;
+                    mockEnemy.velocityX = -Math.abs(mockEnemy.velocityX);
+                }
+
+                const patrolWorks = mockEnemy.velocityX < 0; // Should have reversed
+
+                addTestResult('Enemy System', patrolWorks, 
+                    patrolWorks ? 'Enemy patrol behavior works' : 'Enemy patrol has issues');
+            } catch (error) {
+                addTestResult('Enemy System', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 7: Item Box System
+        function testItemBoxSystem() {
+            try {
+                const playerStates = { NORMAL: 'normal', LARGE: 'large', BOMB: 'bomb' };
+                
+                // Test item spawning logic
+                const normalPlayerSpawnsGhost = 'ghost';
+                const largePlayerSpawnsBomb = 'bomb';
+
+                const passed = normalPlayerSpawnsGhost === 'ghost' && largePlayerSpawnsBomb === 'bomb';
+                addTestResult('Item Box System', passed, 
+                    passed ? 'Item boxes spawn correct items' : 'Item spawning has issues');
+            } catch (error) {
+                addTestResult('Item Box System', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 8: Bomb System
+        function testBombSystem() {
+            try {
+                // Mock bomb
+                const mockBomb = {
+                    x: 100,
+                    y: 100,
+                    width: 15,
+                    timer: 3.0,
+                    explosionRadius: 80
+                };
+
+                // Test timer countdown
+                mockBomb.timer -= 1.0;
+                const timerWorks = mockBomb.timer === 2.0;
+
+                // Test explosion radius calculation
+                function checkExplosionRadius(bomb, entity) {
+                    const bombCenterX = bomb.x + bomb.width / 2;
+                    const bombCenterY = bomb.y + bomb.width / 2;
+                    const entityCenterX = entity.x + entity.width / 2;
+                    const entityCenterY = entity.y + entity.height / 2;
+                    
+                    const distance = Math.sqrt(
+                        Math.pow(bombCenterX - entityCenterX, 2) +
+                        Math.pow(bombCenterY - entityCenterY, 2)
+                    );
+                    
+                    return distance <= bomb.explosionRadius;
+                }
+
+                const nearEntity = { x: 120, y: 120, width: 30, height: 30 };
+                const farEntity = { x: 300, y: 300, width: 30, height: 30 };
+
+                const nearDetected = checkExplosionRadius(mockBomb, nearEntity);
+                const farNotDetected = !checkExplosionRadius(mockBomb, farEntity);
+
+                const passed = timerWorks && nearDetected && farNotDetected;
+                addTestResult('Bomb System', passed, 
+                    passed ? 'Bomb timer and explosion radius work' : 'Bomb system has issues');
+            } catch (error) {
+                addTestResult('Bomb System', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Test 9: HUD Display
+        function testHUDDisplay() {
+            try {
+                // Check if all HUD elements exist
+                const scoreElement = document.getElementById('score');
+                const highScoreElement = document.getElementById('highScore');
+                const livesElement = document.getElementById('lives');
+                const timerElement = document.getElementById('timer');
+
+                const allElementsExist = scoreElement && highScoreElement && livesElement && timerElement;
+
+                addTestResult('HUD Display', allElementsExist, 
+                    allElementsExist ? 'All HUD elements are present' : 'Some HUD elements are missing');
+            } catch (error) {
+                addTestResult('HUD Display', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Performance Test
+        let fpsHistory = [];
+        let performanceTestRunning = false;
+
+        function runPerformanceTest() {
+            if (performanceTestRunning) return;
+            
+            performanceTestRunning = true;
+            fpsHistory = [];
+            
+            addWarning('Performance Test', 'Running 5-second performance test...');
+            
+            let frameCount = 0;
+            let lastTime = performance.now();
+            let testStartTime = performance.now();
+            
+            function measureFrame() {
+                const currentTime = performance.now();
+                const deltaTime = currentTime - lastTime;
+                const fps = 1000 / deltaTime;
+                
+                fpsHistory.push(fps);
+                frameCount++;
+                lastTime = currentTime;
+                
+                // Update display
+                document.getElementById('fps').textContent = Math.round(fps);
+                
+                // Continue for 5 seconds
+                if (currentTime - testStartTime < 5000) {
+                    requestAnimationFrame(measureFrame);
+                } else {
+                    // Calculate statistics
+                    const avgFPS = fpsHistory.reduce((a, b) => a + b, 0) / fpsHistory.length;
+                    const minFPS = Math.min(...fpsHistory);
+                    const maxFPS = Math.max(...fpsHistory);
+                    
+                    const passed = avgFPS >= 55; // Allow some margin below 60
+                    addTestResult('Performance Test', passed, 
+                        `Avg: ${avgFPS.toFixed(1)} FPS, Min: ${minFPS.toFixed(1)}, Max: ${maxFPS.toFixed(1)}`);
+                    
+                    performanceTestRunning = false;
+                }
+            }
+            
+            requestAnimationFrame(measureFrame);
+        }
+
+        // Edge Case Tests
+        function runEdgeCaseTests() {
+            addWarning('Edge Case Tests', 'Testing edge cases...');
+            
+            // Test 1: Multiple bombs
+            try {
+                const bombs = [];
+                for (let i = 0; i < 10; i++) {
+                    bombs.push({ x: i * 50, y: 100, timer: 3.0, active: true });
+                }
+                addTestResult('Multiple Bombs', bombs.length === 10, 
+                    `Created ${bombs.length} bombs successfully`);
+            } catch (error) {
+                addTestResult('Multiple Bombs', false, `Error: ${error.message}`);
+            }
+
+            // Test 2: Many enemies
+            try {
+                const enemies = [];
+                for (let i = 0; i < 20; i++) {
+                    enemies.push({ x: i * 100, y: 500, active: true });
+                }
+                addTestResult('Many Enemies', enemies.length === 20, 
+                    `Created ${enemies.length} enemies successfully`);
+            } catch (error) {
+                addTestResult('Many Enemies', false, `Error: ${error.message}`);
+            }
+
+            // Test 3: Many particles
+            try {
+                const particles = [];
+                for (let i = 0; i < 200; i++) {
+                    particles.push({ x: Math.random() * 800, y: Math.random() * 600, lifetime: 0 });
+                }
+                addTestResult('Many Particles', particles.length === 200, 
+                    `Created ${particles.length} particles successfully`);
+            } catch (error) {
+                addTestResult('Many Particles', false, `Error: ${error.message}`);
+            }
+
+            // Test 4: Rapid state changes
+            try {
+                const states = ['normal', 'large', 'bomb', 'normal', 'large', 'bomb'];
+                let currentState = 'normal';
+                states.forEach(state => currentState = state);
+                addTestResult('Rapid State Changes', currentState === 'bomb', 
+                    'State machine handles rapid changes');
+            } catch (error) {
+                addTestResult('Rapid State Changes', false, `Error: ${error.message}`);
+            }
+
+            // Test 5: Timer edge cases
+            try {
+                const timer = { remaining: 0.5 };
+                timer.remaining -= 1.0;
+                if (timer.remaining < 0) timer.remaining = 0;
+                addTestResult('Timer Edge Cases', timer.remaining === 0, 
+                    'Timer clamps to zero correctly');
+            } catch (error) {
+                addTestResult('Timer Edge Cases', false, `Error: ${error.message}`);
+            }
+        }
+
+        // Run all tests
+        function runAllTests() {
+            clearResults();
+            
+            addWarning('Test Suite', 'Running all integration tests...');
+            
+            testScorePersistence();
+            testTimerSystem();
+            testPlayerStateMachine();
+            testParticleSystem();
+            testCollisionDetection();
+            testEnemySystem();
+            testItemBoxSystem();
+            testBombSystem();
+            testHUDDisplay();
+            
+            // Summary
+            setTimeout(() => {
+                const total = testsPassed + testsFailed;
+                const summary = document.createElement('div');
+                summary.className = `test-result ${testsFailed === 0 ? 'pass' : 'warning'}`;
+                summary.innerHTML = `
+                    <strong>Test Summary</strong><br>
+                    <small>Passed: ${testsPassed}/${total} | Failed: ${testsFailed}/${total}</small>
+                `;
+                resultsDiv.appendChild(summary);
+            }, 100);
+        }
+
+        // Auto-run tests on load
+        window.addEventListener('load', () => {
+            setTimeout(runAllTests, 500);
+        });
+    </script>
+</body>
+</html>

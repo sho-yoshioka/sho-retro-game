@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Box Clearance Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #e0e0e0;
+        }
+        h1 {
+            color: #790ECB;
+            text-align: center;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .info-panel {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #790ECB;
+        }
+        canvas {
+            display: block;
+            margin: 20px auto;
+            border: 2px solid #790ECB;
+            background: #87CEEB;
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .pass {
+            background: #1a4d1a;
+            border-left: 4px solid #4CAF50;
+        }
+        .fail {
+            background: #4d1a1a;
+            border-left: 4px solid #f44336;
+        }
+        .calculation {
+            background: #1a1a2a;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 アイテムボックスのクリアランステスト</h1>
+        
+        <div class="info-panel">
+            <h2>修正内容</h2>
+            <p>アイテムボックスを適切な高さに配置して、両方の状態のプレイヤーが下を通れるようにしました。</p>
+            
+            <div class="calculation">
+                <strong>新しい計算:</strong><br><br>
+                
+                <strong>プレイヤーの高さ:</strong><br>
+                • 通常状態: 40px<br>
+                • Large状態: 60px<br><br>
+                
+                <strong>アイテムボックス:</strong><br>
+                • 高さ: 30px<br>
+                • プラットフォームからの高さ: 110px<br><br>
+                
+                <strong>位置計算 (プラットフォームY = 450の場合):</strong><br>
+                • ボックスY: 450 - 110 = 340<br>
+                • ボックスの底: 340 + 30 = 370<br><br>
+                
+                <strong>通常状態のプレイヤー:</strong><br>
+                • プレイヤーの頭: 450 - 40 = 410<br>
+                • クリアランス: 410 - 370 = 40px ✓<br><br>
+                
+                <strong>Large状態のプレイヤー:</strong><br>
+                • プレイヤーの頭: 450 - 60 = 390<br>
+                • クリアランス: 390 - 370 = 20px ✓<br><br>
+                
+                <strong>結果:</strong> 両方の状態で下を通れる！
+            </div>
+        </div>
+
+        <canvas id="testCanvas" width="1000" height="600"></canvas>
+
+        <div class="info-panel">
+            <h2>テスト結果</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('testCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Player dimensions
+        const baseHeight = 40;
+        const baseWidth = 40;
+        const largeStateHeight = 60;
+        const heightAbovePlatform = 110;
+
+        // Test platform and item box
+        const platform = { x: 200, y: 400, width: 600, height: 20 };
+        const itemBox = { 
+            x: 475, 
+            y: platform.y - heightAbovePlatform, // 400 - 110 = 290
+            width: 30, 
+            height: 30 
+        };
+
+        function drawPlatform(x, y, width, height) {
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(x, y, width, height);
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+        }
+
+        function drawItemBox(x, y, width, height) {
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(x, y, width, height);
+            ctx.strokeStyle = '#FFA500';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+            
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', x + width / 2, y + height / 2);
+        }
+
+        function drawPlayer(x, y, width, height, color, label) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, height);
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, width, height);
+            
+            if (label) {
+                ctx.fillStyle = '#FFF';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(label, x + width / 2, y - 10);
+            }
+        }
+
+        function drawArrow(x1, y1, x2, y2, color = '#FF0000') {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([]);
+            
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            
+            // Arrow head
+            const angle = Math.atan2(y2 - y1, x2 - x1);
+            const arrowSize = 8;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(
+                x2 - arrowSize * Math.cos(angle - Math.PI / 6),
+                y2 - arrowSize * Math.sin(angle - Math.PI / 6)
+            );
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(
+                x2 - arrowSize * Math.cos(angle + Math.PI / 6),
+                y2 - arrowSize * Math.sin(angle + Math.PI / 6)
+            );
+            ctx.stroke();
+        }
+
+        function visualize() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Title
+            ctx.fillStyle = '#FFF';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('プレイヤーがボックスの下を通れるかテスト', canvas.width / 2, 30);
+            
+            // Draw platform
+            drawPlatform(platform.x, platform.y, platform.width, platform.height);
+            
+            // Draw item box
+            drawItemBox(itemBox.x, itemBox.y, itemBox.width, itemBox.height);
+            
+            // Draw Normal state player walking under box
+            const normalPlayerX = itemBox.x - 100;
+            const normalPlayerY = platform.y - baseHeight;
+            drawPlayer(normalPlayerX, normalPlayerY, baseWidth, baseHeight, '#4CAF50', '通常状態');
+            
+            // Draw Large state player walking under box
+            const largePlayerX = itemBox.x + 60;
+            const largePlayerY = platform.y - largeStateHeight;
+            drawPlayer(largePlayerX, largePlayerY, baseWidth * 1.5, largeStateHeight, '#790ECB', 'Large状態');
+            
+            // Draw clearance measurements
+            const boxBottom = itemBox.y + itemBox.height;
+            
+            // Normal state clearance
+            ctx.strokeStyle = '#4CAF50';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(normalPlayerX + baseWidth / 2, normalPlayerY);
+            ctx.lineTo(normalPlayerX + baseWidth / 2, boxBottom);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            ctx.fillStyle = '#4CAF50';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            const normalClearance = boxBottom - normalPlayerY;
+            ctx.fillText(`${normalClearance}px`, normalPlayerX + baseWidth / 2 + 40, (normalPlayerY + boxBottom) / 2);
+            
+            // Large state clearance
+            ctx.strokeStyle = '#790ECB';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(largePlayerX + (baseWidth * 1.5) / 2, largePlayerY);
+            ctx.lineTo(largePlayerX + (baseWidth * 1.5) / 2, boxBottom);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            ctx.fillStyle = '#790ECB';
+            ctx.font = 'bold 14px Arial';
+            ctx.textAlign = 'center';
+            const largeClearance = boxBottom - largePlayerY;
+            ctx.fillText(`${largeClearance}px`, largePlayerX + (baseWidth * 1.5) / 2 + 40, (largePlayerY + boxBottom) / 2);
+            
+            // Draw movement arrows
+            drawArrow(normalPlayerX + baseWidth + 10, normalPlayerY + baseHeight / 2, 
+                     normalPlayerX + baseWidth + 40, normalPlayerY + baseHeight / 2, '#4CAF50');
+            drawArrow(largePlayerX + (baseWidth * 1.5) + 10, largePlayerY + largeStateHeight / 2, 
+                     largePlayerX + (baseWidth * 1.5) + 40, largePlayerY + largeStateHeight / 2, '#790ECB');
+            
+            // Add dimension labels
+            ctx.fillStyle = '#FFF';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'left';
+            
+            const labelX = 50;
+            let labelY = 80;
+            const lineHeight = 20;
+            
+            ctx.fillText('プラットフォームY: ' + platform.y, labelX, labelY);
+            labelY += lineHeight;
+            ctx.fillText('ボックスY: ' + itemBox.y, labelX, labelY);
+            labelY += lineHeight;
+            ctx.fillText('ボックスの底: ' + boxBottom, labelX, labelY);
+            labelY += lineHeight;
+            ctx.fillText('通常プレイヤーの頭: ' + normalPlayerY, labelX, labelY);
+            labelY += lineHeight;
+            ctx.fillText('Largeプレイヤーの頭: ' + largePlayerY, labelX, labelY);
+            
+            // Success indicators
+            if (normalClearance > 0 && largeClearance > 0) {
+                ctx.fillStyle = '#4CAF50';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('✓ 両方の状態で下を通れる！', canvas.width / 2, 550);
+            } else {
+                ctx.fillStyle = '#f44336';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('✗ 通れない', canvas.width / 2, 550);
+            }
+        }
+
+        function runTests() {
+            const results = [];
+            const boxBottom = itemBox.y + itemBox.height;
+            
+            // Test 1: Box height calculation
+            const calculatedBoxY = platform.y - heightAbovePlatform;
+            results.push({
+                name: 'ボックスの高さ計算',
+                pass: itemBox.y === calculatedBoxY,
+                message: `ボックスY (${itemBox.y}) = プラットフォームY (${platform.y}) - ${heightAbovePlatform} (期待値: ${calculatedBoxY})`
+            });
+            
+            // Test 2: Normal state can walk under
+            const normalPlayerTop = platform.y - baseHeight;
+            const normalClearance = boxBottom - normalPlayerTop;
+            results.push({
+                name: '通常状態で下を通れる',
+                pass: normalClearance > 0,
+                message: `クリアランス: ${normalClearance}px (プレイヤーの頭: ${normalPlayerTop}, ボックスの底: ${boxBottom})`
+            });
+            
+            // Test 3: Large state can walk under
+            const largePlayerTop = platform.y - largeStateHeight;
+            const largeClearance = boxBottom - largePlayerTop;
+            results.push({
+                name: 'Large状態で下を通れる',
+                pass: largeClearance > 0,
+                message: `クリアランス: ${largeClearance}px (プレイヤーの頭: ${largePlayerTop}, ボックスの底: ${boxBottom})`
+            });
+            
+            // Test 4: Clearance is reasonable (not too much, not too little)
+            const minClearance = 5;
+            const maxClearance = 20;
+            results.push({
+                name: 'クリアランスが適切',
+                pass: normalClearance >= minClearance && normalClearance <= maxClearance &&
+                      largeClearance >= minClearance && largeClearance <= maxClearance,
+                message: `通常: ${normalClearance}px, Large: ${largeClearance}px (範囲: ${minClearance}-${maxClearance}px)`
+            });
+            
+            // Test 5: Box is reachable by jumping
+            // Player can jump about 144px high (12 * 12)
+            const maxJumpHeight = 144;
+            const normalJumpReach = normalPlayerTop - maxJumpHeight;
+            const largeJumpReach = largePlayerTop - maxJumpHeight;
+            results.push({
+                name: 'ジャンプで叩ける',
+                pass: normalJumpReach < itemBox.y && largeJumpReach < itemBox.y,
+                message: `通常ジャンプ到達: ${normalJumpReach}, Largeジャンプ到達: ${largeJumpReach}, ボックスY: ${itemBox.y}`
+            });
+            
+            // Display results
+            const resultsDiv = document.getElementById('results');
+            results.forEach(r => {
+                const div = document.createElement('div');
+                div.className = `test-result ${r.pass ? 'pass' : 'fail'}`;
+                div.innerHTML = `<strong>${r.pass ? '✓' : '✗'} ${r.name}</strong><br>${r.message}`;
+                resultsDiv.appendChild(div);
+            });
+            
+            // Summary
+            const passCount = results.filter(r => r.pass).length;
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'info-panel';
+            summaryDiv.style.background = passCount === results.length ? '#1a4d1a' : '#4d1a1a';
+            summaryDiv.innerHTML = `<h3>結果: ${passCount}/${results.length} テスト合格</h3>`;
+            resultsDiv.appendChild(summaryDiv);
+        }
+
+        visualize();
+        runTests();
+    </script>
+</body>
+</html>

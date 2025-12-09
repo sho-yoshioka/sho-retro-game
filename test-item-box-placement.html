@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Box Placement Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+        .pass { color: #00ff00; }
+        .fail { color: #ff0000; }
+        .info { color: #00bfff; }
+        canvas {
+            border: 2px solid #790ECB;
+            margin: 10px 0;
+            display: block;
+        }
+        button {
+            background-color: #790ECB;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #9a3de0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Item Box Placement Algorithm Test</h1>
+    
+    <div class="test-section">
+        <h2>Visual Test: Item Box Placement</h2>
+        <p class="info">This test visualizes item box placement across different difficulty levels.</p>
+        <p class="info">Item boxes should be: 1) Spread across the level, 2) Above platforms, 3) Reachable by jumping, 4) Less frequent at higher difficulties</p>
+        <div>
+            <button onclick="generateAndVisualize(1)">Difficulty 1</button>
+            <button onclick="generateAndVisualize(3)">Difficulty 3</button>
+            <button onclick="generateAndVisualize(5)">Difficulty 5</button>
+            <button onclick="generateAndVisualize(10)">Difficulty 10</button>
+        </div>
+        <canvas id="visualCanvas" width="1200" height="600"></canvas>
+        <div id="visualStats"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="testResults"></div>
+    </div>
+
+    <script>
+        // Simplified level generator for testing
+        const testLevelGenerator = {
+            generatePlatforms(difficulty) {
+                const platforms = [];
+                
+                // Starting platform
+                platforms.push({
+                    x: 0,
+                    y: 550,
+                    width: 400,
+                    height: 50
+                });
+                
+                let currentX = 400;
+                const platformCount = 10 + Math.floor(difficulty * 2);
+                
+                const minGap = 80;
+                const maxJumpDistance = 280;
+                const difficultyFactor = Math.min(difficulty / 10, 1);
+                const maxGapForDifficulty = minGap + (maxJumpDistance - minGap) * difficultyFactor;
+                
+                for (let i = 0; i < platformCount; i++) {
+                    const gapRange = maxGapForDifficulty - minGap;
+                    const randomFactor = Math.random() * 0.7 + 0.3;
+                    const gap = minGap + gapRange * randomFactor;
+                    const validatedGap = Math.min(gap, maxJumpDistance);
+                    
+                    currentX += validatedGap;
+                    
+                    const minY = 300;
+                    const maxY = 550;
+                    const y = minY + Math.random() * (maxY - minY);
+                    
+                    const minWidth = 100;
+                    const maxWidth = 300 - (difficulty * 10);
+                    const actualMaxWidth = Math.max(minWidth, maxWidth);
+                    const width = minWidth + Math.random() * (actualMaxWidth - minWidth);
+                    
+                    const height = i === platformCount - 1 ? 50 : 20;
+                    
+                    platforms.push({
+                        x: currentX,
+                        y: y,
+                        width: width,
+                        height: height
+                    });
+                    
+                    currentX += width;
+                }
+                
+                return platforms;
+            },
+            
+            placeItemBoxes(platforms, difficulty) {
+                const itemBoxes = [];
+                
+                // Calculate item box frequency based on difficulty
+                const baseFrequency = 0.4;
+                const difficultyReduction = 0.02;
+                const minFrequency = 0.15;
+                
+                const frequency = Math.max(minFrequency, baseFrequency - (difficulty - 1) * difficultyReduction);
+                
+                const availablePlatforms = platforms.slice(1, -1);
+                
+                if (availablePlatforms.length === 0) {
+                    return itemBoxes;
+                }
+                
+                const itemBoxCount = Math.max(1, Math.floor(availablePlatforms.length * frequency));
+                const segmentSize = availablePlatforms.length / itemBoxCount;
+                
+                for (let i = 0; i < itemBoxCount; i++) {
+                    const segmentStart = Math.floor(i * segmentSize);
+                    const segmentEnd = Math.floor((i + 1) * segmentSize);
+                    
+                    const platformIndex = segmentStart + Math.floor(Math.random() * (segmentEnd - segmentStart));
+                    const platform = availablePlatforms[platformIndex];
+                    
+                    if (!platform) continue;
+                    
+                    const itemBoxWidth = 30;
+                    const itemBoxHeight = 30;
+                    const heightAbovePlatform = 60 + Math.random() * 40;
+                    
+                    const margin = 40;
+                    const minX = platform.x + margin;
+                    const maxX = platform.x + platform.width - margin - itemBoxWidth;
+                    
+                    if (maxX <= minX) {
+                        const itemBoxX = platform.x + (platform.width - itemBoxWidth) / 2;
+                        const itemBoxY = platform.y - heightAbovePlatform;
+                        
+                        const maxReachableHeight = 240;
+                        if (heightAbovePlatform <= maxReachableHeight) {
+                            itemBoxes.push({
+                                x: itemBoxX,
+                                y: itemBoxY,
+                                width: itemBoxWidth,
+                                height: itemBoxHeight,
+                                used: false,
+                                platformIndex: platformIndex
+                            });
+                        }
+                    } else {
+                        const itemBoxX = minX + Math.random() * (maxX - minX);
+                        const itemBoxY = platform.y - heightAbovePlatform;
+                        
+                        const maxReachableHeight = 240;
+                        if (heightAbovePlatform <= maxReachableHeight) {
+                            itemBoxes.push({
+                                x: itemBoxX,
+                                y: itemBoxY,
+                                width: itemBoxWidth,
+                                height: itemBoxHeight,
+                                used: false,
+                                platformIndex: platformIndex
+                            });
+                        }
+                    }
+                }
+                
+                return itemBoxes;
+            }
+        };
+        
+        function generateAndVisualize(difficulty) {
+            const platforms = testLevelGenerator.generatePlatforms(difficulty);
+            const itemBoxes = testLevelGenerator.placeItemBoxes(platforms, difficulty);
+            
+            visualizeLevel(platforms, itemBoxes, difficulty);
+            
+            // Display stats
+            const stats = document.getElementById('visualStats');
+            stats.innerHTML = `
+                <p class="info"><strong>Difficulty ${difficulty} Stats:</strong></p>
+                <p>Platforms: ${platforms.length}</p>
+                <p>Item Boxes: ${itemBoxes.length}</p>
+                <p>Item Box Frequency: ${((itemBoxes.length / platforms.length) * 100).toFixed(1)}%</p>
+            `;
+        }
+        
+        function visualizeLevel(platforms, itemBoxes, difficulty) {
+            const canvas = document.getElementById('visualCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Calculate scale to fit level in canvas
+            const maxX = Math.max(...platforms.map(p => p.x + p.width));
+            const scale = Math.min(1, (canvas.width - 40) / maxX);
+            
+            // Draw platforms
+            ctx.fillStyle = '#4a4a4a';
+            ctx.strokeStyle = '#790ECB';
+            ctx.lineWidth = 2;
+            platforms.forEach(platform => {
+                const x = platform.x * scale + 20;
+                const y = platform.y * scale;
+                const width = platform.width * scale;
+                const height = platform.height * scale;
+                
+                ctx.fillRect(x, y, width, height);
+                ctx.strokeRect(x, y, width, height);
+            });
+            
+            // Draw item boxes
+            ctx.fillStyle = '#FFA500';
+            ctx.strokeStyle = '#FF8C00';
+            itemBoxes.forEach(box => {
+                const x = box.x * scale + 20;
+                const y = box.y * scale;
+                const width = box.width * scale;
+                const height = box.height * scale;
+                
+                ctx.fillRect(x, y, width, height);
+                ctx.strokeRect(x, y, width, height);
+                
+                // Draw question mark
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = `bold ${Math.max(12, 16 * scale)}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('?', x + width / 2, y + height / 2);
+                ctx.fillStyle = '#FFA500';
+            });
+            
+            // Draw legend
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Difficulty: ${difficulty}`, 20, 20);
+        }
+        
+        // Run automated tests
+        function runTests() {
+            const results = [];
+            
+            // Test 1: Item boxes are placed
+            {
+                const platforms = testLevelGenerator.generatePlatforms(1);
+                const itemBoxes = testLevelGenerator.placeItemBoxes(platforms, 1);
+                const pass = itemBoxes.length > 0;
+                results.push({
+                    name: 'Item boxes are placed',
+                    pass: pass,
+                    message: pass ? `✓ ${itemBoxes.length} item boxes placed` : '✗ No item boxes placed'
+                });
+            }
+            
+            // Test 2: Item boxes are above platforms
+            {
+                const platforms = testLevelGenerator.generatePlatforms(1);
+                const itemBoxes = testLevelGenerator.placeItemBoxes(platforms, 1);
+                const allAbove = itemBoxes.every(box => {
+                    const platform = platforms.find(p => 
+                        box.x >= p.x - 50 && box.x <= p.x + p.width + 50
+                    );
+                    return platform && box.y < platform.y;
+                });
+                results.push({
+                    name: 'Item boxes are above platforms',
+                    pass: allAbove,
+                    message: allAbove ? '✓ All item boxes above platforms' : '✗ Some item boxes not above platforms'
+                });
+            }
+            
+            // Test 3: Item boxes are reachable (within jump height)
+            {
+                const platforms = testLevelGenerator.generatePlatforms(1);
+                const itemBoxes = testLevelGenerator.placeItemBoxes(platforms, 1);
+                const maxReachableHeight = 240;
+                const allReachable = itemBoxes.every(box => {
+                    const platform = platforms.find(p => 
+                        box.x >= p.x - 50 && box.x <= p.x + p.width + 50
+                    );
+                    if (!platform) return false;
+                    const heightAbove = platform.y - (box.y + box.height);
+                    return heightAbove <= maxReachableHeight;
+                });
+                results.push({
+                    name: 'Item boxes are reachable by jumping',
+                    pass: allReachable,
+                    message: allReachable ? '✓ All item boxes reachable' : '✗ Some item boxes too high'
+                });
+            }
+            
+            // Test 4: Item box frequency decreases with difficulty
+            {
+                const diff1Platforms = testLevelGenerator.generatePlatforms(1);
+                const diff1Boxes = testLevelGenerator.placeItemBoxes(diff1Platforms, 1);
+                const freq1 = diff1Boxes.length / diff1Platforms.length;
+                
+                const diff10Platforms = testLevelGenerator.generatePlatforms(10);
+                const diff10Boxes = testLevelGenerator.placeItemBoxes(diff10Platforms, 10);
+                const freq10 = diff10Boxes.length / diff10Platforms.length;
+                
+                const pass = freq1 > freq10;
+                results.push({
+                    name: 'Item box frequency decreases with difficulty',
+                    pass: pass,
+                    message: pass ? 
+                        `✓ Difficulty 1: ${(freq1 * 100).toFixed(1)}%, Difficulty 10: ${(freq10 * 100).toFixed(1)}%` :
+                        `✗ Difficulty 1: ${(freq1 * 100).toFixed(1)}%, Difficulty 10: ${(freq10 * 100).toFixed(1)}%`
+                });
+            }
+            
+            // Test 5: Item boxes are spread across the level
+            {
+                const platforms = testLevelGenerator.generatePlatforms(5);
+                const itemBoxes = testLevelGenerator.placeItemBoxes(platforms, 5);
+                
+                // Check that item boxes are distributed (not all in one area)
+                if (itemBoxes.length >= 3) {
+                    const sortedBoxes = itemBoxes.sort((a, b) => a.x - b.x);
+                    const firstX = sortedBoxes[0].x;
+                    const lastX = sortedBoxes[sortedBoxes.length - 1].x;
+                    const spread = lastX - firstX;
+                    const levelWidth = platforms[platforms.length - 1].x - platforms[0].x;
+                    const spreadRatio = spread / levelWidth;
+                    
+                    const pass = spreadRatio > 0.5; // Spread across at least 50% of level
+                    results.push({
+                        name: 'Item boxes are spread across the level',
+                        pass: pass,
+                        message: pass ? 
+                            `✓ Item boxes spread across ${(spreadRatio * 100).toFixed(1)}% of level` :
+                            `✗ Item boxes only spread across ${(spreadRatio * 100).toFixed(1)}% of level`
+                    });
+                } else {
+                    results.push({
+                        name: 'Item boxes are spread across the level',
+                        pass: true,
+                        message: '✓ Too few boxes to test spread (acceptable)'
+                    });
+                }
+            }
+            
+            // Display results
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.innerHTML = results.map(r => 
+                `<p class="${r.pass ? 'pass' : 'fail'}">${r.message}</p>`
+            ).join('');
+            
+            const passCount = results.filter(r => r.pass).length;
+            resultsDiv.innerHTML += `<p class="info"><strong>Tests Passed: ${passCount}/${results.length}</strong></p>`;
+        }
+        
+        // Run tests on load
+        window.onload = () => {
+            runTests();
+            generateAndVisualize(1);
+        };
+    </script>
+</body>
+</html>

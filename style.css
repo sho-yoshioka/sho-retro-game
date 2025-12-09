@@ -1,0 +1,134 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #0a0a0a;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    color: white;
+}
+
+.game-container {
+    position: relative;
+    max-width: 800px;
+    width: 100%;
+}
+
+canvas {
+    display: block;
+    background: #1a1a1a;
+    border: 3px solid #790ECB;
+    box-shadow: 0 0 20px rgba(121, 14, 203, 0.3);
+}
+
+.hud {
+    display: flex;
+    justify-content: space-between;
+    padding: 15px 20px;
+    background: #2a2a2a;
+    border: 2px solid #790ECB;
+    border-bottom: none;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.controls-hint {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    padding: 8px;
+    background: rgba(42, 42, 42, 0.8);
+    border: 2px solid #790ECB;
+    border-top: none;
+    border-bottom: none;
+    font-size: 12px;
+    color: #aaaaaa;
+}
+
+.controls-hint span {
+    padding: 0 10px;
+    border-right: 1px solid #555;
+}
+
+.controls-hint span:last-child {
+    border-right: none;
+}
+
+.score, .lives, .high-score, .timer, .player-state {
+    color: #ffffff;
+}
+
+.score span, .lives span, .high-score span, .timer span {
+    color: #790ECB;
+    font-weight: bold;
+}
+
+.player-state span {
+    font-weight: bold;
+    transition: color 0.3s ease;
+}
+
+.overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(42, 42, 42, 0.95);
+    padding: 40px 60px;
+    border: 3px solid #790ECB;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(121, 14, 203, 0.5);
+}
+
+.overlay.hidden {
+    display: none;
+}
+
+.overlay h2 {
+    font-size: 36px;
+    margin-bottom: 20px;
+    color: #790ECB;
+}
+
+.overlay p {
+    font-size: 24px;
+    margin-bottom: 30px;
+}
+
+button {
+    background: #790ECB;
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    font-size: 18px;
+    font-weight: bold;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+button:hover {
+    background: #9a3de0;
+    transform: scale(1.05);
+}
+
+button:active {
+    transform: scale(0.95);
+}
+
+@keyframes flash {
+    0%, 100% {
+        background: #2a2a2a;
+    }
+    50% {
+        background: #790ECB;
+        transform: scale(1.05);
+    }
+}
